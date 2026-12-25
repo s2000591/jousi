@@ -28,6 +28,9 @@ struct Parameters {
     float rear{}; // shared virtual back rows in Performance
     float patina{}; // tape wear, 0 = bypass
     float zX{}, zY{}, zMix{1}, zRes{.48f}, zDrive{}, zHz{1000};
+    float intonation{}, leader{}, fatigue{}, independence{};
+    float gravity{}, memory{}, timeSlip{}, sympathy{}, decayNoise{}, freeze{}, orchestra{};
+    float cacophony{};
     float zPressure{}, zSpread{}; // signed routing depths
 };
 struct Stereo { float left{}, right{}; };
@@ -98,6 +101,9 @@ private:
         void clear() noexcept;
     };
     struct Player {
+        float wander{}, wrongNote{};
+        int chair{};
+        float fatigueLoad{}, clockScale{1}, follow{}, tuning{}, leaderPhase{};
         float bowLoad{}, offsetCents{};
         float wear{}, onset{}, wow{}, tapeLow{}, tapeAir{}, tapeCoeff{};
         Delay bridge, nut;
@@ -134,6 +140,7 @@ private:
         Stereo last{};
         std::array<float,16> common{};
         float time{}, releaseTime{}, accent{};
+        float recall{}, correction{}, correctionGoal{}, seat{}, seatGoal{};
         bool damped{};
     };
     struct Mode {
@@ -157,6 +164,13 @@ private:
     Stereo airLow_{};
     float airCoeff_{};
     float velocityCoeff_{};
+    struct StringMode {
+        float sine{}, cosine{}, real{}, imag{}, coupling{};
+        bool open{};
+    };
+    std::array<StringMode,16> strings_{};
+    float loss_{};
+    bool stringsActive_{};
     bool harmonyDirty_{};
     void updateHarmony() noexcept;
     void updateShared() noexcept;

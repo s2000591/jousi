@@ -9,9 +9,25 @@ namespace jousi {
 // Allocate desks only in prepare. A single desk with expression off is the stock Engine.
 class Performance {
 public:
+    enum Source { Vibrato, Direction, Dissonance, Synchrony, Chaos, Wheel, Expression, Pressure, Spread, Sources };
+    enum Destination { X, Y, Resonance, Drive, Mix, Shift, Destinations };
+    void route(Source source, Destination dest, float amount) noexcept {
+        if (unsigned(source)>=Sources || unsigned(dest)>=Destinations) return;
+        matrix_[source][dest]=std::isfinite(amount) ? std::clamp(amount,-1.f,1.f) : 0;
+        routed_=false;
+        for (const auto& row:matrix_) for (float value:row) routed_|=value!=0;
+    }
+    void midiCC(int number, int value) noexcept {
+        if (number==1 || number==11)
+            sources_[number==1 ? Wheel : Expression]=std::clamp(value,0,127)/127.f;
+    }
     void prepare(double rate, std::uint32_t seed, Parameters p, float bend,
                  int desks = 1, bool performer = false,
                  bool stage = false, float surge = 0.f, int model = -1, float sweepSeconds = 0.f) {
+        sources_.fill(0);
+        offsets_.fill(0);
+        chaos_=.371;
+        nextChaos_=0;
         count_ = std::clamp(desks, 1, 4);
         engines_ = std::make_unique<Engine[]>(count_);
         rate_ = std::isfinite(rate) ? std::clamp(float(rate), 32000.f, 96000.f) : 48000.f;
@@ -130,7 +146,7 @@ public:
         auto& delayed = dry_[frame % dry_.size()];
         const Stereo dry = delayed;
         delayed = input;
-        const float wet = controls_.mix;
+        const float wet = std::clamp(controls_.mix+offsets_[Mix],0.f,1.f);
         auto channel = [wet](detail::ZPlane& filter, float sample, float clean) {
             const float colored = filter.process(sample);
             return clean*(1-wet) + wet*std::clamp(colored,-1.f,1.f);
@@ -147,10 +163,43 @@ public:
     }
 
 private:
+    std::array<std::array<float,Destinations>,Sources> matrix_{};
+    std::array<float,Sources> sources_{};
+    std::array<float,Destinations> offsets_{};
+    bool routed_{};
+    double chaos_{};
+    std::uint64_t nextChaos_{};
+
+    void updateMatrix(std::uint64_t frame) noexcept {
+        if(frame>=nextChaos_) {
+            chaos_=3.89*chaos_*(1-chaos_);
+            nextChaos_=frame+std::uint64_t(rate_*.23f);
+        }
+        sources_[Chaos]+=float(2*chaos_-1-sources_[Chaos])*16.f/(rate_*.1f);
+        sources_[Pressure]=pressureMod_;
+        sources_[Spread]=spreadMod_;
+        constexpr float roughness[]={0,1,.65f,.22f,.18f,.12f,.95f,.07f,.27f,.24f,.6f,.87f};
+        float rough=0;
+        const auto& voices=engines_[0].voices_;
+        for(const auto& a:voices) if(a.held)
+            for(const auto& b:voices) if(b.held && a.note>b.note)
+                rough=std::max(rough,roughness[(a.note-b.note)%12]);
+        sources_[Dissonance]=rough;
+    }
+    void smoothRoutes() noexcept {
+        for(int d=0;d<Destinations;++d) {
+            float sum=0;
+            if(routed_) for(int s=0;s<Sources;++s) sum+=matrix_[s][d]*sources_[s];
+            offsets_[d]+=(sum-offsets_[d])*16.f/(rate_*.018f);
+            if(std::abs(offsets_[d])<1.e-7f) offsets_[d]=0;
+        }
+    }
+
     float pressureMod_{}, spreadMod_{};
 
     // Measure departures from each nominal note, so chord intervals cancel.
     void followPlayers() noexcept {
+        float sine=0, cosine=0, vibrato=0;
         float weight=0, pressure=0, mean=0, variance=0;
         for (int desk=0; desk<count_; ++desk) {
             const auto& engine=engines_[desk];
@@ -166,12 +215,20 @@ private:
                     const float cents=player.offsetCents+100*engine.bend_;
                     weight+=w;
                     pressure+=w*player.bowLoad;
+                    if(routed_) {
+                        sine+=w*std::sin(6.2831853f*player.bowPhase);
+                        cosine+=w*std::cos(6.2831853f*player.bowPhase);
+                        vibrato+=w*std::sin(6.2831853f*player.vibPhase)*engine.current_.vibrato;
+                    }
                     const float delta=cents-mean;
                     mean+=delta*(w/weight);
                     variance+=w*delta*(cents-mean);
                 }
             }
         }
+        sources_[Vibrato]=weight>0 ? vibrato/weight : 0;
+        sources_[Direction]=weight>0 ? cosine/weight : 0;
+        sources_[Synchrony]=weight>0 ? std::hypot(sine,cosine)/weight : 0;
         const float force=weight>0 ? pressure/weight : 0;
         const float spread=weight>0 ? std::sqrt(std::max(0.f,variance/weight)) : 0;
         pressureMod_+=(force-pressureMod_)*16.f/(rate_*.025f);
@@ -209,19 +266,21 @@ private:
             x = .5-.5*std::cos(2*phase);
             y = .5-.5*std::cos(phase);
         }
-        if (std::abs(controls_.pressure)>1.e-6f || std::abs(controls_.spread)>1.e-6f) {
+        if (routed_ || std::abs(controls_.pressure)>1.e-6f || std::abs(controls_.spread)>1.e-6f) {
             followPlayers();
             x+=controls_.pressure*pressureMod_;
             y+=controls_.spread*spreadMod_;
         } else {
             pressureMod_=spreadMod_=0;
         }
+        if(routed_) updateMatrix(frame);
+        smoothRoutes();
         for (auto& filter : filters_) {
-            filter.setMorph(x);
-            filter.setY(y);
-            filter.setCutoff(controls_.hz);
-            filter.setDrive(controls_.drive);
-            filter.setResonance(controls_.resonance);
+            filter.setMorph(x+offsets_[X]);
+            filter.setY(y+offsets_[Y]);
+            filter.setCutoff(controls_.hz*std::exp2(std::clamp(2*offsets_[Shift],-4.f,4.f)));
+            filter.setDrive(controls_.drive+offsets_[Drive]);
+            filter.setResonance(controls_.resonance+offsets_[Resonance]);
         }
     }
 

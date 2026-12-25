@@ -39,6 +39,18 @@ static bool setField(Parameters& p,const std::string& key,float v) {
         {"floatiness",&Parameters::floatiness},{"swarm",&Parameters::swarm},
         {"rear",&Parameters::rear},
         {"patina",&Parameters::patina},
+        {"cacophony",&Parameters::cacophony},
+        {"intonation",&Parameters::intonation},
+        {"leader",&Parameters::leader},
+        {"fatigue",&Parameters::fatigue},
+        {"independence",&Parameters::independence},
+        {"gravity",&Parameters::gravity},
+        {"memory",&Parameters::memory},
+        {"timeSlip",&Parameters::timeSlip},
+        {"sympathy",&Parameters::sympathy},
+        {"decayNoise",&Parameters::decayNoise},
+        {"freeze",&Parameters::freeze},
+        {"orchestra",&Parameters::orchestra},
         {"zPressure",&Parameters::zPressure},{"zSpread",&Parameters::zSpread},
         {"zX",&Parameters::zX},{"zY",&Parameters::zY},{"zMix",&Parameters::zMix},
         {"zRes",&Parameters::zRes},{"zDrive",&Parameters::zDrive},{"zHz",&Parameters::zHz},
@@ -55,6 +67,7 @@ int main(int argc,char** argv) {
             std::printf("%d %s\n",i,Performance::modelName(i));
         return 0;
     }
+    auto engine=std::make_unique<Performance>();
     int model=-1;
     float sweep=0;
     if(argc<2){std::fprintf(stderr,"usage: jousi_render out.wav [options], see tools/render.cpp\n");return 2;}
@@ -90,6 +103,24 @@ int main(int argc,char** argv) {
         else if(a=="--score") score=next();
         else if(a=="--bend") bend=float(std::atof(next()));
         else if(a=="--seed") seed=std::uint32_t(std::strtoul(next(),nullptr,10));
+        else if(a=="--route"){
+            const std::string source=next();
+            const std::string dest=next();
+            const std::string depth=next();
+            const char* sources[]={"vibrato","direction","dissonance","synchrony","chaos","cc1","cc11","pressure","spread"};
+            const char* targets[]={"x","y","res","drive","mix","shift"};
+            int s=0,d=0;
+            while(s<Performance::Sources && source!=sources[s]) ++s;
+            while(d<Performance::Destinations && dest!=targets[d]) ++d;
+            char* end=nullptr;
+            const float amount=std::strtof(depth.c_str(),&end);
+            if(s==Performance::Sources || d==Performance::Destinations || end==depth.c_str() ||
+               *end || !std::isfinite(amount) || std::abs(amount)>1) {
+                std::fprintf(stderr,"invalid route\n");
+                return 2;
+            }
+            engine->route(Performance::Source(s),Performance::Destination(d),amount);
+        }
         else if(a=="--filter"){
             const std::string value=next();
             model=-1;
@@ -107,7 +138,6 @@ int main(int argc,char** argv) {
         std::fprintf(stderr,"Use --desks 1..4 and provide --score with --performer.\n");
         return 2;
     }
-    auto engine=std::make_unique<Performance>();
     engine->prepare(sr,seed,p,bend,desks,performer,stage,surge,model,sweep);
     struct Note {double start,end;int midi;float velocity;};
     struct Dynamic {double time;float velocity;};

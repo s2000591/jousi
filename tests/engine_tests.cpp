@@ -596,6 +596,36 @@ int main() {
         check(renderMod(1,-.5f,0)!=renderMod(1,.5f,0),"signed pressure");
         check(renderMod(1,0,-.5f)!=renderMod(1,0,.5f),"signed spread");
     }
+    {
+        auto renderSection=[](Parameters p,int cc) {
+            Performance play;
+            play.prepare(48000,91,p,0,1,false,true,0,24);
+            play.route(Performance::Wheel,Performance::X,.8f);
+            play.midiCC(1,cc);
+            for (int key:{48,55,60,64}) play.noteOn(key,.8f);
+            std::vector<float> out(14000);
+            play.process(out.data(),nullptr,8000);
+            play.allNotesOff();
+            play.noteOn(62,.7f);
+            play.process(out.data()+8000,nullptr,6000);
+            return out;
+        };
+        Parameters p;
+        p.ensemble=1;
+        p.attack=.06f;
+        const auto dry=renderSection(p,0);
+        check(renderSection(p,127)!=dry,"CC1 controls filter");
+        for (auto field : {&Parameters::cacophony,&Parameters::orchestra,&Parameters::intonation,&Parameters::leader,
+             &Parameters::independence,&Parameters::fatigue,&Parameters::memory,&Parameters::sympathy,
+             &Parameters::gravity,&Parameters::freeze,&Parameters::timeSlip,&Parameters::decayNoise}) {
+            auto wet=p;
+            wet.*field=1;
+            const auto audio=renderSection(wet,0);
+            check(audio!=dry && std::all_of(audio.begin(),audio.end(),[](float x){
+                return std::abs(x)<=1;
+            }),"orchestra control changes output within range");
+        }
+    }
     std::cout<<checks-failures<<"/"<<checks<<" checks passed\n";
     return failures?EXIT_FAILURE:EXIT_SUCCESS;
 }

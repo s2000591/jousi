@@ -2,6 +2,14 @@
 
 Uusin merkintä on ensin. Tässä eritellään koodin muutokset, mittaukset ja kuuntelutulkinnat. Versiosta 0.3.0 alkaen kuuntelunäytteet ovat kansiossa `samples/`; sitä vanhemmat olivat erillisessä kuuntelupaketissa.
 
+## 25.12.2026 · 0.12.0 – orkesteri ja 9 × 6 -matriisi
+
+Stemmajako, ryhmän ajoitus ja intonaatio sekä kuusi kokeellista
+sointisäädintä. Yhteinen kielimalli mahdollistaa portaattoman siirtymisen
+ryhmästä toiseen. Koekuuntelussa 19 versiota ja viisi Kakofonia-otosta. CTest 195/195 ja
+measure_engine.py läpäisty. [Kuormitus](mittaukset.md#orkesteri).
+Erilliset mitatut kontrabasson ja alttoviulun koppamallit ovat avoin jatkotyö.
+
 ## 25.12.2026 · 0.11.0 – soittajien ohjaamat X ja Y
 
 Lisättiin jousikuorman ja virehajonnan kaksisuuntaiset syvyyssäädöt.

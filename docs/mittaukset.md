@@ -1,8 +1,27 @@
-# Jousi – moottorin mittaukset (0.11.0)
+# Jousi – moottorin mittaukset (0.12.0)
 
 Moottori mitataan samalla työkalulla ja samoilla tunnusluvuilla kuin vertailuäänitteet
 ([reference-analysis.md](reference-analysis.md)). Versioiden 0.2.0 ja 0.3.0 vertailuluvut ovat ajosta 25.12.2026 (Linux, GCC 13,
 Release). Nuottikohtaiset rivit: [engine_metrics.csv](engine_metrics.csv).
+
+## Orkesteri
+
+25.12.2026, AMD EPYC 9V74, Linux, GCC 14 Release. Aja
+`build/jousi_bench --orchestra`. Neljä säveltä, Patina 52 %, Revontulet,
+48 kHz, 512 näytettä, 375 puskuria per tapaus. CPU on yhden ytimen osuus.
+
+| Soittajia | Vertailu | Kaikki päällä | p99 ms kaikilla | Myöhässä kaikilla |
+|---|---:|---:|---:|---:|
+| 16 | 24,6 % | 28,6 % | 5,99 | 0 |
+| 32 | 36,0 % | 61,2 % | 15,52 | 17 |
+| 64 | 77,7 % | 123,4 % | 28,29 | 347 |
+
+Erillisessä ajossa gravity=0 muiden uusien säätöjen ollessa päällä
+kulutus oli 23,6 / 44,4 / 98,3 %. Mittausympäristön vaihtelu näkyy
+myös vertailuissa. 64 soittajan kokoonpano ylittää usein aikarajan.
+Kuunteluotteissa Muisti erottui erityisesti vaihdossa kahdeksan sekunnin
+kohdalla. Sympatia jäi siinä hienovaraiseksi. Kaikki 19 näytettä tasattiin
+noin −23 LUFS:iin.
 
 ## Modulaatiot
 
@@ -426,3 +445,9 @@ Jokainen näyte on tasattu −21 dBFS RMS -tasoon.
 | `jousi-dynamiikka.mp3` | Rosin Close, G3 voimakkuuksilla 0,2 / 0,6 / 1,0 |
 | `jousi-hartsi.mp3` | Rosin Contact D3, sitten Fraying Contact D4 |
 | `jousi-lasi.mp3` | Glass Bridge, G4-D5 |
+
+### Kakofonia 0.12.0
+
+Neljä stemmaa, leader 0,7 ja ensemble 1. Viisi ottoa 25 prosenttiyksikön
+välein. Huiput ennen tasausta 0,633 / 0,643 / 0,593 / 0,619 / 0,671.
+Yllä oleva kuormituskoe tehtiin ennen Kakofonian lisäystä.

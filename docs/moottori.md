@@ -1,4 +1,4 @@
-# Jousi – moottorin nykytila (0.11.0)
+# Jousi – moottorin nykytila (0.12.0)
 
 Tämä tiedosto kuvaa, miten moottori toimii **nyt**. Kun koodi muuttuu, tämä päivitetään samassa
 muutoksessa. Miksi asiat päätyivät näin, lukee [kehityspäiväkirjassa](DEVLOG.md). Mittaukset ovat
@@ -6,6 +6,47 @@ tiedostossa [mittaukset.md](mittaukset.md).
 
 Koodi: [`include/jousi/Engine.hpp`](../include/jousi/Engine.hpp), [`src/Engine.cpp`](../src/Engine.cpp),
 presetit [`include/jousi/Presets.hpp`](../include/jousi/Presets.hpp).
+
+## Orkesteri
+
+Kaikki uudet Parameters-säätimet toimivat välillä 0–1 ja alkavat nollasta.
+Orchestra jakaa sävelet korkeusjärjestyksessä kontrabasson, sellon,
+alttoviulun ja viulun paikoille. Ryhmät ovat yhteisen kielimallin
+muunnelmia. Runko, jousen nopeus, kosketuskohta, syvyys ja panorointi
+liukuvat tehtävän vaihtuessa. Yksittäisen äänen paikka määräytyy rekisteristä.
+MIDI-alue on 36–96. Ääniä ei tuplata oktaaveihin.
+
+- intonation lähentää intervalleja puhtaisiin suhteisiin alimman pohjassa olevan sävelen mukaan.
+- leader ohjaa saman sävelen soittajien jousenvaihtoja ensimmäisen soittajan mukaan ja porrastaa alukkeita.
+- independence vähentää seuraamista ja lisää ajoitus- ja vire-eroja.
+- cacophony hajottaa alukkeita ja jousen liikettä. Yli 43 %:ssa muut kuin kunkin sävelen ensimmäinen soittaja liukuvat myös naapurinuotteihin, enintään noin kolme puolisävelaskelta. Käytä ensemble-arvoa 1.
+- fatigue hidastaa vetoa ja laskee painetta sekä virettä 24 sekunnin aikana sävelen alusta.
+- gravity taivuttaa yläsävelten vaiheita viidellä jousen liikkeeseen sidotulla nopeudella.
+- memory pidentää vapautuneiden äänten häntiä ja nostaa niitä uudelleen yhteisten osasävelten perusteella niin kauan kuin ääni on aktiivinen.
+- sympathy syöttää summasta energiaa 16 vaimenevaan avoimen kielen resonanssiin. Painettu sama sävel sulkee herätteen.
+- timeSlip muuttaa soittajien jousen, vibraton ja nauhan etenemisnopeutta.
+- decayNoise sekoittaa kohinaa ja kohinamoduloituja harmonisia sävelen voimakkuuden mukaan.
+- freeze pysäyttää jousen vaiheen, vibraton, Patinan huojunnan ja hitaan satunnaisliikkeen. Kieli soi ja reagoi koskettimiin edelleen.
+
+### Reititys
+
+Performance::route(lähde, kohde, syvyys) asettaa yhden yhteyden välille −1…1.
+Nolla purkaa sen. Matriisi säilyy prepare-kutsussa. Renderöijässä
+`--route direction x .5` voidaan yhdistää muihin reitteihin.
+
+| Lähde | Arvo |
+|---|---|
+| vibrato, direction | Soittajien painotettu vibrato ja jousen suunta, kaksisuuntaisia |
+| synchrony | Jousivaiheiden yhteisen vektorin pituus |
+| dissonance | Soinnun suurin intervalliluokalle annettu karheusarvo |
+| chaos | Pehmennetty logistinen kuvaus, kaksisuuntainen |
+| pressure, spread | Jousikuorma ja virehajonta |
+| cc1, cc11 | Isännän Performance::midiCC(numero, arvo) välillä 0–127, normalisoitu |
+
+Kohteet ovat x, y, res, drive, mix ja shift. Shiftin syvyys 1 vastaa
+kahta oktaavia. Reitit summataan ja pehmennetään 18 ms aikavakiolla.
+Kohteet vaikuttavat valittuun Z-plane-malliin. MIDI-laitteen syötteen
+välittää isäntäohjelma.
 
 ## Modulaatiot
 

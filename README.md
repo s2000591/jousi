@@ -4,8 +4,19 @@ Kokeellinen, kokonaan synteettinen jousisoitinpadien moottori. Moottori ei käyt
 kappalegeneraattoria. Tavoitteena on läheltä kuullun jousen rouheus, orgaaninen elävyys sekä viulu- ja
 sellomaisten sointien jatkuva välimuoto.
 
-**Versio 0.11.0** (25.12.2026). Itsenäinen C++17-kirjasto ilman riippuvuuksia. VST3 ja erillissovellus
+**Versio 0.12.0** (25.12.2026). Itsenäinen C++17-kirjasto ilman riippuvuuksia. VST3 ja erillissovellus
 puuttuvat vielä, joten moottoria voi toistaiseksi kuunnella vain renderöimällä.
+
+## Orkesteri ja matriisi
+
+Kokeile Kakofoniaa lisäämällä komentoon `--set cacophony=.75`. Nolla pitää stemmat koossa ja yksi vie hajonnan äärimmilleen.
+
+```sh
+build/jousi_render sali.wav --preset 1 --chords --stage --set ensemble=1 --set orchestra=1 --set leader=.7 --set intonation=.8 --set memory=.5 --set sympathy=.9 --filter 29 --set zX=.48 --route chaos x .32 --route synchrony y .7
+build/jousi_bench --orchestra
+```
+
+[Stemmat, sointisäädöt ja reititys](docs/moottori.md#orkesteri)
 
 ## Soittajien ohjaama suodatus
 

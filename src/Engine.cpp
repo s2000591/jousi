@@ -6,6 +6,7 @@
 
 namespace jousi {
 namespace {
+constexpr int openKeys[]={28,33,38,43,36,43,50,57,48,55,62,69,55,62,69,76};
 #include "CelloBody.inc"
 constexpr int maxPartials=80;
 constexpr float pi = 3.14159265358979323846f;
@@ -320,7 +321,11 @@ float Engine::Player::tick(const Shared& sh,float pitch,float env,float velocity
         // A finite conceptual bow repeatedly changes direction. Timing is distinct
         // per player and moves slowly with speed; reversal has a short pressure dip.
         const float freedom=p.swarm*sh.freeBow;
-        bowPhase=wrap(bowPhase+n*(.085f+.16f*p.speed)*(1+.08f*drift+.56f*freedom*pan)/sr);
+        const float clock=n*clockScale*(1-p.freeze)*(1-.18f*fatigueLoad);
+        const float phaseError=leaderPhase-bowPhase;
+        if(follow>0) bowPhase=wrap(1+bowPhase+follow*(1-p.freeze)*std::remainder(phaseError,1.f)*n*14/sr);
+        const float previousBow=bowPhase;
+        bowPhase=wrap(bowPhase+clock*(.085f+.16f*p.speed)*(1+.08f*drift+.56f*freedom*pan)/sr);
         const float motion=std::abs(std::cos(tau*bowPhase));
         reversalTarget=std::pow(motion,.35f);
         // Model speed magnitude. A narrow slowdown precedes a slower pressure
@@ -328,17 +333,28 @@ float Engine::Player::tick(const Shared& sh,float pitch,float env,float velocity
         // a one-sided regrip, distinct from the incoming stroke.
         const float width=.035f+.032f*p.speed;
         pauseTarget=width*width/(width*width+motion*motion);
-        vibPhase=wrap(vibPhase+n*vibRate*(1+.08f*drift+.28f*freedom*pan)/sr);
+        vibPhase=wrap(vibPhase+clock*vibRate*(1+.08f*drift+.28f*freedom*pan)/sr);
         const float vibratoDepth=p.vibrato*(5.f+19.f*p.vibrato)*std::min(1.f,env*2.f);
         float wowCents=0;
         if(p.patina>0) {
-            wow=wrap(wow+n*(.28f+.24f*wear+.045f*contact)/sr);
+            wow=wrap(wow+clock*(.28f+.24f*wear+.045f*contact)/sr);
             wowCents=p.patina*p.patina*(17.f*std::sin(tau*wow+.68f*drift)
                 +7.f*std::sin(tau*bowPhase)+3.f*std::sin(tau*(vibPhase+wow)));
         }
-        const float cents=detune*p.ensemble+vibratoDepth*std::sin(tau*vibPhase)
+        // Keep the principal on the written note while the section loses its place.
+        if(chair && (p.cacophony>0 || wrongNote!=0)) {
+            const float amount=p.cacophony;
+            wander=wrap(wander+n*(.11f+.045f*chair+.07f*wear)*(1-p.freeze)/sr);
+            const float sway=std::sin(tau*wander+.55f*contact);
+            const float steps=std::round(sway*(1.f+chair*.58f));
+            const float goal=amount*22.f*sway+unit((amount-.43f)/.57f)*100.f*steps;
+            wrongNote=smooth(wrongNote,goal,n/(.065f*sr));
+            if(amount==0 && std::abs(wrongNote)<1.e-5f) wrongNote=0;
+        }
+        const float cents=detune*p.ensemble*(1+.9f*p.independence)*(1-.8f*p.intonation)+vibratoDepth*std::sin(tau*vibPhase)
             +8.f*life*drift+4.f*p.wildness*slip
-            +freedom*(15.f*std::sin(tau*bowPhase)+11.f*contact)+wowCents;
+            +freedom*(15.f*std::sin(tau*bowPhase)+11.f*contact)+wowCents
+            +wrongNote+tuning+fatigueLoad*(12*drift-5)+p.independence*13*contact;
         offsetCents=cents;
         const float target=pitch*sh.bend*std::exp2(cents/1200.f);
         if(fresh) {f0=target;reversal=reversalTarget;pause=pauseTarget;fresh=false;}
@@ -354,6 +370,19 @@ float Engine::Player::tick(const Shared& sh,float pitch,float env,float velocity
         const float here=tau*wrap(phase+lag),step=tau*advance/n;
         harmonicSeries(std::sin(here),std::cos(here),oscSin.data(),oscCos.data());
         harmonicSeries(std::sin(step),std::cos(step),stepSin.data(),stepCos.data());
+        if(p.gravity>1.e-5f) {
+            // Different phase velocities bend partials without detuning the fundamental.
+            for(int i=1;i<activePartials;++i) {
+                const float speed=1.f+(i%5);
+                const float bend=p.gravity*std::min(5.f,.24f*i);
+                const float angle=tau*previousBow*speed;
+                const float offset=bend*std::sin(angle);
+                const float increment=(bend*std::sin(tau*bowPhase*speed)-offset)/n;
+                const float a=(i+1)*here+offset, b=(i+1)*step+increment;
+                oscSin[i]=std::sin(a); oscCos[i]=std::cos(a);
+                stepSin[i]=std::sin(b); stepCos[i]=std::cos(b);
+            }
+        }
         lag=jitter;
     }
     --control;
@@ -370,12 +399,12 @@ float Engine::Player::tick(const Shared& sh,float pitch,float env,float velocity
         rosTarget=smooth(rosTarget,random(),.23f);
         refresh=weightInterval;
     }
-    drift=smooth(drift,driftTarget,sh.cDrift);
-    contact=smooth(contact,contactTarget,sh.cContact);
-    ros=smooth(ros,rosTarget,sh.cRos);
-    slip=smooth(slip,slipTarget,sh.cSlip);
+    drift=smooth(drift,driftTarget,sh.cDrift*(1-p.freeze));
+    contact=smooth(contact,contactTarget,sh.cContact*(1-p.freeze));
+    ros=smooth(ros,rosTarget,sh.cRos*(1-p.freeze));
+    slip=smooth(slip,slipTarget,sh.cSlip*(1-p.freeze));
     // Velocity acts on the contact here and on the spectrum in updateWeights.
-    const float hand=p.pressure+life*.12f*contact+p.swarm*sh.freeBow*.32f*(2*reversal-1);
+    const float hand=p.pressure*(1-.18f*fatigueLoad)+life*.12f*contact+p.swarm*sh.freeBow*.32f*(2*reversal-1);
     const float shape=turnDip*(1-.40f*unload);
     const float pressure=unit(unit(hand+.32f*(velocity-.5f))*shape+.18f*returnStroke);
     const float tonePressure=unit(unit(hand)*shape+.18f*returnStroke);
@@ -453,7 +482,9 @@ float Engine::Player::tick(const Shared& sh,float pitch,float env,float velocity
     float layers=bodyFilter(sh,raw);
     if(p.resonance>1.e-6f) layers=mix(layers,rawLayerLevel*raw,p.resonance);
     // The cello body passes less of the noise band; even out the knob across the morph.
-    const float tone=tonal*(1-.10f*p.grain)+layerLevel*mix(1.9f,1.f,p.body)*layers;
+    const float erosion=p.decayNoise*unit(.25f+env*.75f);
+    const float frayed=erosion>0 ? mix(tonal,tonal*(.22f+2.6f*noise)+.16f*noise,erosion) : tonal;
+    const float tone=frayed*(1-.10f*p.grain)+layerLevel*mix(1.9f,1.f,p.body)*layers;
     if(p.patina>0) {
         tapeLow=smooth(tapeLow,tone,tapeCoeff);
         tapeAir=smooth(tapeAir,air,tapeCoeff);
@@ -525,6 +556,12 @@ void Engine::prepare(double rate,std::uint32_t seed) noexcept {
     reset();
 }
 void Engine::reset() noexcept {
+
+    loss_=1-std::exp(-1.f/(.65f*sr_));
+    for (int i=0;i<16;++i) {
+        const float angle=tau*hz(openKeys[i])/sr_;
+        strings_[i]={std::sin(angle),std::cos(angle),0,0,0,true};
+    }
     for(auto& v:voices_) {v.note=-1;v.held=v.sustained=false;v.env=0;v.age=0;}
     for(auto& m:modes_) m.z1=m.z2={};
     modal_.clear();modalBody_=modalSide_=-1;modalIdle_=true;airLow_={};
@@ -545,6 +582,18 @@ void Engine::setParameters(Parameters p) noexcept {
     p.glass=unit(p.glass,0); p.throat=unit(p.throat,0);
     p.shimmer=unit(p.shimmer,0); p.scatter=unit(p.scatter,0);
     p.floatiness=unit(p.floatiness,0); p.swarm=unit(p.swarm,0); p.patina=unit(p.patina,0);
+    p.cacophony=unit(p.cacophony,0);
+    p.intonation=unit(p.intonation,0);
+    p.leader=unit(p.leader,0);
+    p.fatigue=unit(p.fatigue,0);
+    p.independence=unit(p.independence,0);
+    p.gravity=unit(p.gravity,0);
+    p.memory=unit(p.memory,0);
+    p.timeSlip=unit(p.timeSlip,0);
+    p.sympathy=unit(p.sympathy,0);
+    p.decayNoise=unit(p.decayNoise,0);
+    p.freeze=unit(p.freeze,0);
+    p.orchestra=unit(p.orchestra,0);
     targets_=p;
 }
 void Engine::setPitchBend(float semitones) noexcept {bendTarget_=safeRange(semitones,-24.f,24.f,0.f);}
@@ -610,6 +659,8 @@ void Engine::noteOn(int midi,float velocity) noexcept {
         stolen_.right+=v->last.right;
     }
     for (auto& old:voices_) if (!old.held) old.damped=true;
+    v->correction=v->correctionGoal=0;
+    v->seat=v->seatGoal=unit((midi-36)/36.f);
     v->time=v->releaseTime=0;
     v->accent=unit(velocity);
     v->damped=false;
@@ -628,6 +679,9 @@ void Engine::noteOn(int midi,float velocity) noexcept {
     for(int i=0;i<playersPerVoice;++i) {
         auto& player=v->players[i];
         const auto key=scrambled(unsigned(midi)*257u+unsigned(i)+1u);
+        player.chair=i;
+        player.wrongNote=0;
+        player.wander=float((key>>8)&255u)/256.f;
         player.wear=float(key&255u)/255.f;
         player.onset=.65f+float((key>>8)&255u)/340.f;
         player.wow=float(key>>16)/65536.f;
@@ -684,9 +738,23 @@ std::size_t Engine::activeVoices() const noexcept {
 // Compare nominal harmonic frequencies only at key changes. A shared bend
 // preserves ratios and the players' vibratos cannot retrigger the match.
 void Engine::updateHarmony() noexcept {
+    int bass=maxNote, count=0;
+    for (const auto& v:voices_) if (v.held) {
+        bass=std::min(bass,v.note);
+        ++count;
+    }
+    // Cents from equal temperament, anchored to the lowest held key.
+    constexpr float just[]={0,0,3.91f,15.64f,-13.69f,-1.96f,0,1.96f,13.69f,-15.64f,0,-11.73f};
     for (auto& voice:voices_) {
+        if (voice.held) {
+            int rank=0;
+            for (const auto& v:voices_) if (v.held && v.note<voice.note) ++rank;
+            voice.seatGoal=count>1 ? std::round(3.f*rank/(count-1))/3.f : unit((voice.note-36)/36.f);
+            voice.correctionGoal=just[(voice.note-bass)%12];
+        }
         voice.common.fill(0);
-        if (!voice.held) continue;
+        voice.recall=0;
+        if (voice.note<0) continue;
         for (const auto& other:voices_) {
             if (!other.held || other.note==voice.note) continue;
             const float ratio=voice.targetPitch/other.targetPitch;
@@ -695,9 +763,16 @@ void Engine::updateHarmony() noexcept {
                 const float nearest=std::round(harmonic);
                 if (nearest<1 || nearest>16) continue;
                 const float match=unit(1.f-std::abs(harmonic-nearest)/(.018f*nearest));
+                if(!voice.held && k<=6) voice.recall=std::max(voice.recall,match);
+                if(!voice.held) continue;
                 voice.common[k-1]=std::max(voice.common[k-1],match);
             }
         }
+    }
+
+    for (int i=0;i<16;++i) {
+        strings_[i].open=true;
+        for (const auto& v:voices_) if(v.held && v.note==openKeys[i]) strings_[i].open=false;
     }
     harmonyDirty_=false;
 }
@@ -711,10 +786,22 @@ Stereo Engine::tick() noexcept {
     JOUSI_SMOOTH(glass);JOUSI_SMOOTH(throat);JOUSI_SMOOTH(shimmer);
     JOUSI_SMOOTH(scatter);JOUSI_SMOOTH(floatiness);JOUSI_SMOOTH(swarm);JOUSI_SMOOTH(patina);
     JOUSI_SMOOTH(depth);JOUSI_SMOOTH(focus);JOUSI_SMOOTH(resonance);
+    JOUSI_SMOOTH(cacophony);
+    JOUSI_SMOOTH(intonation);
+    JOUSI_SMOOTH(leader);
+    JOUSI_SMOOTH(fatigue);
+    JOUSI_SMOOTH(independence);
+    JOUSI_SMOOTH(gravity);
+    JOUSI_SMOOTH(memory);
+    JOUSI_SMOOTH(timeSlip);
+    JOUSI_SMOOTH(sympathy);
+    JOUSI_SMOOTH(decayNoise);
+    JOUSI_SMOOTH(freeze);
+    JOUSI_SMOOTH(orchestra);
 #undef JOUSI_SMOOTH
     if(control_<=0){control_=controlInterval;updateShared();}
     --control_;
-    if (harmonyDirty_ && current_.shimmer>0) updateHarmony();
+    if (harmonyDirty_) updateHarmony();
     shared_.driftPhase=wrap(shared_.driftPhase+.19f/sr_);
     Stereo out=stolen_,air{};
     const bool modal=current_.resonance>1.e-6f;
@@ -732,6 +819,8 @@ Stereo Engine::tick() noexcept {
     for(auto& v:voices_) {
         if(v.note<0)continue;
         v.time+=1.f/sr_;
+        v.seat=smooth(v.seat,v.seatGoal,18.f/sr_);
+        v.correction=smooth(v.correction,v.correctionGoal,12.f/sr_);
         if (!v.held) v.releaseTime+=1.f/sr_;
         shared_.common=&v.common;
         shared_.freeBow=1.f-v.accent*unit(1.f-2.5f*v.time);
@@ -746,24 +835,47 @@ Stereo Engine::tick() noexcept {
         }
         if(v.held)v.env=std::min(1.f,v.env+attackStep);
         else {
-            v.env*=1-releaseCoeff_;
+            v.env*=1-releaseCoeff_/(1+3*current_.memory);
+            if(v.recall>0 && current_.memory>0) {
+                const float resonance=.32f*current_.memory*v.recall*std::exp(-v.releaseTime/3.f);
+                v.env+=std::max(0.f,resonance-v.env)*8.f/sr_;
+            }
             if (v.damped) v.env*=1-(current_.glass+current_.floatiness)*6.f/sr_;
             if(v.env<.00008f){v.note=-1;v.env=0;continue;}
         }
         const float env=v.env*v.env*(3-2*v.env); // click-free, S-shaped swell
         const float gain=env*(.16f+.84f*v.velocity)*voiceLevel*current_.gain*norm;
+        Parameters local=current_;
+        const float section=local.orchestra;
+        if(section>0) {
+            local.body=mix(local.body,v.seat,section);
+            local.speed=mix(local.speed,.28f+.47f*v.seat,section);
+            local.position=mix(local.position,.22f+.4f*v.seat,section);
+            local.depth=mix(local.depth,1-v.seat,section);
+        }
         v.last={};
         for(int i=0;i<playersPerVoice;++i) {
             if(share[i]<1e-4f) continue;
             auto& player=v.players[i];
             // The first player moves out of the centre as the second arrives.
-            const float pan=std::clamp(player.pan*current_.width*(i==0?share[1]:1.f),-1.f,1.f);
+            const float seat=mix(player.pan*(i==0?share[1]:1.f),.68f-1.36f*v.seat+.22f*player.pan,section);
+            const float pan=std::clamp(seat*current_.width,-1.f,1.f);
             gl[i]=share[i]*std::sqrt(.5f*(1-pan));
             gr[i]=share[i]*std::sqrt(.5f*(1+pan));
-            const float a=player.tick(shared_,v.pitch,env,v.velocity,current_)*gain;
+            if(player.control<=0) {
+                player.tuning=v.correction*local.intonation;
+                player.fatigueLoad=local.fatigue*unit(v.time/24.f);
+                player.clockScale=std::max(.08f,1+(.35f*local.independence+.68f*local.timeSlip
+                    +(i ? .52f*local.cacophony : 0.f))*player.pan);
+                player.follow=i==0 ? 0 : local.leader*(1-local.independence)*(1-local.cacophony);
+                player.leaderPhase=v.players[0].bowPhase-.004f*i;
+            }
+            const float delay=i*(.009f*local.leader+.033f*local.independence+.045f*local.cacophony);
+            const float arrival=delay>0 ? unit((v.time-delay)*100) : 1;
+            const float a=player.tick(shared_,v.pitch,env,v.velocity,local)*gain*arrival;
             const float start=mix(1.f,player.onset,current_.patina*unit(1-v.time*4.f));
             v.last.left+=a*start*gl[i];v.last.right+=a*start*gr[i];
-            if(modal){const float h=player.air*gain*start;air.left+=h*gl[i];air.right+=h*gr[i];}
+            if(modal){const float h=player.air*gain*start*arrival;air.left+=h*gl[i];air.right+=h*gr[i];}
         }
         out.left+=v.last.left;out.right+=v.last.right;
         releases_+=v.players[0].released;
@@ -792,6 +904,27 @@ Stereo Engine::tick() noexcept {
         out.right+=airLevel*current_.resonance*(air.right-airLow_.right);
         modalIdle_=false;
     } else if(!modalIdle_) {modal_.clear();airLow_={};modalIdle_=true;}
+    if(current_.sympathy>1.e-6f) {
+        stringsActive_=true;
+        const float excitation=(out.left+out.right)*.5f;
+        Stereo echo{};
+        for (int i=0;i<16;++i) {
+            auto& m=strings_[i];
+            m.coupling=smooth(m.coupling,m.open ? 1.f : 0.f,60.f/sr_);
+            const float rotated=m.cosine*m.real-m.sine*m.imag;
+            m.imag=(1-loss_)*(m.sine*m.real+m.cosine*m.imag);
+            m.real=(1-loss_)*rotated+loss_*excitation*m.coupling;
+            const float pan=i/15.f;
+            echo.left+=pan*m.real;
+            echo.right+=(1-pan)*m.real;
+        }
+        out.left+=current_.sympathy*2.8f*echo.left;
+        out.right+=current_.sympathy*2.8f*echo.right;
+    }
+    if(stringsActive_ && current_.sympathy<=1.e-6f) {
+        for(auto& m:strings_) m.real=m.imag=0;
+        stringsActive_=false;
+    }
     dcL_=smooth(dcL_,out.left,dcCoeff_);dcR_=smooth(dcR_,out.right,dcCoeff_);
     out.left-=dcL_;out.right-=dcR_;
     if(!std::isfinite(out.left)||!std::isfinite(out.right)){reset();return {};}

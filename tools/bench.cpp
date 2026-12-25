@@ -11,13 +11,22 @@
 using Clock = std::chrono::steady_clock;
 constexpr int rate = 48000;
 
-void bench(int preset, int desks, int notes, bool stage, float surge, int block, int rear=-1, int mode=-1, float patina=0) {
+void bench(int preset, int desks, int notes, bool stage, float surge, int block, int rear=-1, int mode=-1, float patina=0, bool full=false) {
     auto params = jousi::presets[preset].parameters;
     params.patina=patina;
+    if(full) {
+        params.gravity=params.sympathy=params.memory=params.orchestra=1;
+        params.intonation=params.leader=params.fatigue=.8f;
+        params.independence=params.timeSlip=params.decayNoise=params.freeze=.25f;
+    }
     if (rear>0) params.rear=1;
     if (notes > 1) params.ensemble = 1;
     jousi::Performance section;
     section.prepare(rate, 123, params, 0, desks, false, stage, surge, mode, 5.f);
+    if(full) {
+        section.route(jousi::Performance::Chaos,jousi::Performance::X,.4f);
+        section.route(jousi::Performance::Synchrony,jousi::Performance::Y,.8f);
+    }
     const int keys[] = {48,55,60,64};
     for (int i=0; i<notes; ++i) section.noteOn(keys[i], .8f);
     float left[512], right[512];
@@ -45,6 +54,14 @@ void bench(int preset, int desks, int notes, bool stage, float surge, int block,
     std::fflush(stdout);
 }
 int main(int argc, char** argv) {
+    if (argc==2 && std::strcmp(argv[1],"--orchestra")==0) {
+        std::puts("full preset desks notes stage surge block cpu% median_ms p99_ms late");
+        for (int desks : {1,2,4}) for(bool full:{false,true}) {
+            std::printf("%d ",int(full));
+            bench(1,desks,4,true,0,512,-1,29,.52f,full);
+        }
+        return 0;
+    }
     if (argc==2 && std::strcmp(argv[1],"--filters")==0) {
         std::puts("model patina preset desks notes stage surge block cpu% median_ms p99_ms late");
         for (int desks : {1,2,4}) {
