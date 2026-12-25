@@ -35,7 +35,85 @@ Stats probe(Parameters p,int midi=60,int sr=48000) {
     s.pitch=double(sr)/best;
     return s;
 }
+// Use identical timing and input for all variants. Nothing is written to disk.
+void contactTest() {
+    auto engine=std::make_unique<Engine>();
+    auto motion=[&](Parameters p) {
+        engine->setParameters(p);
+        engine->prepare(48000,123);
+        engine->noteOn(60,.8f);
+        double sum=0,difference=0;
+        float last=0;
+        for(int i=0;i<6*48000;++i) {
+            float x=engine->tick().left;
+            if(i<48000) continue;
+            sum+=x*x;
+            difference+=(x-last)*(x-last);
+            last=x;
+        }
+        const double roughness=std::sqrt(difference/sum);
+        std::cout<<"bite "<<p.bite<<" turn "<<p.bowChange<<" releases "<<engine->contactReleases()
+                 <<" rms "<<std::sqrt(sum/(5*48000))<<" relative difference "<<roughness<<'\n';
+        return roughness;
+    };
+    const auto old=presets[5].parameters;
+    auto contact=old;
+    contact.bite=.85f;
+    const auto before=motion(old);
+    const auto baseEvents=engine->contactReleases();
+    const auto after=motion(contact);
+    const auto newEvents=engine->contactReleases();
+    check(newEvents>0 && newEvents!=baseEvents,"contact reacts to load without changing the note");
+    check(std::abs(after-before)>.005,"contact changes the normalized first difference");
+    contact.bowChange=.8f;
+    const auto stroke=motion(contact);
+    check(std::abs(after-stroke)>.0005 && engine->contactReleases()!=newEvents,
+          "turnaround alters grip history and waveform");
+    engine->reset();
+    check(engine->contactReleases()==0,"contact diagnostics reset");
+
+    // An opt-in change of friction must neither shift the fundamental nor
+    // modify the oscillator when the physical and noise layers are muted.
+    contact.ensemble=contact.life=contact.vibrato=contact.wildness=0;
+    for(int sr:{32000,48000,96000}){
+        auto r=probe(contact,60,sr);
+        check(std::abs(r.pitch/261.625565-1)<.01,"contact keeps fundamental stable");
+    }
+    auto classic=std::make_unique<Engine>();
+    contact.grain=0;
+    engine->setParameters(contact);
+    contact.bite=0;
+    classic->setParameters(contact);
+    for(auto* e:{classic.get(),engine.get()}){e->prepare(44100,136);e->noteOn(60,.8f);}
+    bool identical=true;
+    for(int i=0;i<44100;i++){
+        auto a=engine->tick(), b=classic->tick();
+        identical&=a.left==b.left && a.right==b.right;
+    }
+    check(identical,"bite alone is inaudible at zero grain");
+}
+
+void stealTest(){
+    auto e=std::make_unique<Engine>();
+    auto p=presets[7].parameters;p.attack=.015f;
+    e->setParameters(p);e->prepare(48000,44);
+    auto fill=[&](){for(std::size_t k=0;k<Engine::polyphony;++k)e->noteOn(60,1.f);};
+    fill();
+    Stereo prev{};
+    for(int n=0;n<4800;++n) prev=e->tick();
+    for(int i=0;i<4800 && std::abs(prev.left)<.08f;i++)prev=e->tick();
+    fill();fill(); // Double steal before next tick must not re-add stale values.
+    const auto now=e->tick();
+    const float jump=std::max(std::abs(now.left-prev.left),std::abs(now.right-prev.right));
+    std::cout<<"steal jump "<<jump<<" from left "<<prev.left<<'\n';
+    check(std::abs(prev.left)>.05f && jump<.001f,"overwritten voices retain stereo continuity");
+    e->reset();
+    auto silence=e->tick();
+    check(silence.left==0 && silence.right==0,"reset clears steal compensation");
+}
+
 int main() {
+    contactTest();stealTest();
     Parameters p{};p.ensemble=0;p.vibrato=0;p.life=0;p.wildness=0;p.attack=.04f;
     p.grain=0;
     for(int rate:{32000,44100,48000,96000}) for(int note:{36,60,84,96}) {
@@ -62,13 +140,14 @@ int main() {
     auto wide=p;wide.width=1;wide.ensemble=1;auto mono=wide;mono.width=0;
     auto ws=probe(wide),ms=probe(mono);
     check(ws.stereo>.05 && ms.stereo<1e-6,"ensemble stereo and mono compatibility");
+    p.bite=.81f;p.bowChange=.92f;p.grain=.71f;
     auto e=std::make_unique<Engine>();e->setParameters(p);e->prepare(48000,77);
     auto e2=std::make_unique<Engine>();e2->setParameters(p);e2->prepare(48000,77);
     e->noteOn(60,.7f);e2->noteOn(60,.7f);
     bool exact=true;std::vector<float> l(257),r(257);
     for(int k=0;k<40;++k){e->process(l.data(),r.data(),l.size());for(size_t i=0;i<l.size();++i){auto s=e2->tick();exact&=s.left==l[i]&&s.right==r[i];}}
     check(exact,"seed determinism and block-size invariance");
-    // All controls automated across full range while holding 12 overlapping voices.
+    // Automate both new controls and vary position, body, pressure and speed at full polyphony.
     auto start=std::chrono::steady_clock::now();
     e->reset();Parameters stress=p;stress.ensemble=1;stress.gain=1;stress.grain=1;stress.life=1;stress.wildness=1;
     stress.attack=.015f;stress.release=.05f;e->setParameters(stress);
@@ -76,7 +155,12 @@ int main() {
     check(e->activeVoices()==Engine::polyphony,"bounded polyphony and voice stealing");
     bool finite=true;double peak=0,energy=0;
     for(int i=0;i<48000*2;++i){
-        if(i%128==0){const float z=float(i%9600)/9600;stress.position=z;stress.body=1-z;stress.pressure=z;stress.speed=1-z;e->setParameters(stress);}
+        if(i%128==0){
+            const float z=float(i%9600)/9600;
+            stress.position=z;stress.body=1-z;stress.pressure=z;stress.speed=1-z;
+            stress.bite=z;stress.bowChange=1-z;
+            e->setParameters(stress);
+        }
         auto s=e->tick();finite&=std::isfinite(s.left)&&std::isfinite(s.right);
         peak=std::max(peak,double(std::max(std::abs(s.left),std::abs(s.right))));energy+=s.left*s.left+s.right*s.right;
     }
@@ -84,7 +168,7 @@ int main() {
     std::cout<<"12-voice 2s processing wall "<<std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count()<<" s, peak "<<peak<<'\n';
     e->allNotesOff();for(int i=0;i<48000;++i)e->tick();
     check(e->activeVoices()==0,"all notes release and retire");
-    stress.gain=std::numeric_limits<float>::quiet_NaN();stress.attack=-1;stress.position=std::numeric_limits<float>::infinity();
+    stress.gain=std::numeric_limits<float>::quiet_NaN();stress.bite=stress.bowChange=stress.gain;stress.attack=-1;stress.position=std::numeric_limits<float>::infinity();
     e->setParameters(stress);e->noteOn(60,.9f);e->noteOn(-1,.9f);e->noteOn(127,1);
     finite=true;for(int i=0;i<10000;++i){auto s=e->tick();finite&=std::isfinite(s.left)&&std::isfinite(s.right);}
     check(finite&&e->activeVoices()==1,"nonfinite/out-of-range inputs sanitized");

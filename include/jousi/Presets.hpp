@@ -5,7 +5,7 @@
 
 namespace jousi {
 struct Preset { std::string_view name; Parameters parameters; };
-inline constexpr std::array<Preset,7> presets{{
+inline constexpr std::array<Preset,9> presets{{
     // body, pressure, speed, position, grain, wildness, life, vibrato,
     // ensemble, width, attack seconds, release seconds, gain
     {"Rosin Close", {.12f,.58f,.39f,.48f,.65f,.24f,.47f,.18f,.15f,.27f,.16f,.60f,.70f}},
@@ -15,5 +15,8 @@ inline constexpr std::array<Preset,7> presets{{
     {"Warm Quartet", {.52f,.42f,.43f,.36f,.25f,.10f,.72f,.42f,.93f,.88f,.65f,1.90f,.64f}},
     {"Fraying Hair", {.28f,.84f,.22f,.77f,.95f,.84f,.78f,.15f,.42f,.64f,.35f,1.50f,.56f}},
     {"Frozen Lake", {.75f,.30f,.32f,.22f,.42f,.36f,.88f,.11f,.86f,1.0f,2.80f,4.50f,.65f}},
+    // A/B matches for Rosin Close and Fraying Hair. Only bite and bowChange differ.
+    {"Rosin Contact", {.12f,.58f,.39f,.48f,.65f,.24f,.47f,.18f,.15f,.27f,.16f,.60f,.70f,.85f,.80f}},
+    {"Fraying Contact", {.28f,.84f,.22f,.77f,.95f,.84f,.78f,.15f,.42f,.64f,.35f,1.50f,.56f,.85f,.80f}},
 }};
 } // namespace jousi

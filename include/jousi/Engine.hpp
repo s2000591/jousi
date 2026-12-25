@@ -18,6 +18,9 @@ struct Parameters {
     float attack = .65f;     // seconds
     float release = 1.4f;    // seconds
     float gain = .65f;
+    // Appended for compatibility with the original aggregate presets.
+    float bite = 0.f;        // grip-driven scrape, pressure/speed/position coupling
+    float bowChange = 0.f;   // deceleration, unloading and regrip at each turn
 };
 struct Stereo { float left{}, right{}; };
 
@@ -36,6 +39,9 @@ public:
     Stereo tick() noexcept;
     void process(float* left, float* right, std::size_t frames) noexcept;
     std::size_t activeVoices() const noexcept;
+    // Lifetime count of stick-to-slip transitions in each voice's first player.
+    // Diagnostic for a single audio thread. Cleared on reset / prepare.
+    std::uint64_t contactReleases() const noexcept { return releases_; }
 
 private:
     static constexpr int partials = 40;
@@ -54,6 +60,8 @@ private:
         float phase{}, bowPhase{}, vibPhase{}, drift{}, driftTarget{}, contact{}, contactTarget{};
         float slip{}, slipTarget{}, ros{}, rosTarget{}, waveBridge{}, waveNut{}, waveDC{}, noiseLow{}, noiseMid{};
         float lastSlip{}, slipPulse{}, pan{}, detune{}, f0{}, vibRate{4.6f};
+        float slide{}, releasePulse{}, scrape{}, turnMemory{};
+        bool sticking{}, released{};
         int refresh{}, activePartials{};
         void init(std::uint32_t seed, float detuneCents, float p) noexcept;
         float random() noexcept;
@@ -67,12 +75,15 @@ private:
         float velocity{}, env{};
         bool held{};
         std::uint64_t age{};
+        Stereo last{};
     };
     std::array<Voice,polyphony> voices_{};
     Parameters targets_{}, current_{};
     float sr_{48000}, paramCoeff_{.001f};
     std::uint32_t seed_{1};
-    std::uint64_t counter_{};
+    std::uint64_t counter_{}, releases_{};
+    Stereo stolen_{};
+    float stealDecay_{};
     float dcL_{},dcR_{};
 };
 } // namespace jousi
