@@ -1,0 +1,146 @@
+# Jousi – moottorin mittaukset (0.3.0)
+
+Moottori mitataan samalla työkalulla ja samoilla tunnusluvuilla kuin vertailuäänitteet
+([reference-analysis.md](reference-analysis.md)). Luvut alla ovat ajosta 25.12.2026 (Linux, GCC 13,
+Release). Nuottikohtaiset rivit: [engine_metrics.csv](engine_metrics.csv).
+
+## Toistaminen
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
+python tools/measure_engine.py build/jousi_render docs/engine_metrics.csv
+```
+
+Skripti renderöi nuotit `jousi_render`-ohjelmalla väliaikaiskansioon, analysoi ne
+`analyze_references.py`:n `measure()`-funktiolla ja tulostaa alla olevat taulukot. Tarvitaan numpy,
+scipy ja ffmpeg. Ajo kestää alle minuutin.
+
+## 1. Sointi vertailuäänitteisiin nähden
+
+Vertailu: Iowan vanhempi aineisto, 15 nuottia / soitin / dynamiikka. Moottori: oletusasetukset,
+`body` 0 (sello, G2–B3) ja 1 (viulu, G3–B4), samat sävelalueet. Luvut ovat mediaaneja.
+
+**Sopimus:** pp = velocity 0,2, mf = 0,6, ff = 1,0. Tämä vastaavuus on valinta, ei mittaus.
+
+| | | Kaltevuus dB/okt | | | Osasävelet 1–3 % | | | Osasävelet 8+ % | | | Painopiste Hz | | |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| | | äänite | 0.2.0 | **0.3.0** | äänite | 0.2.0 | **0.3.0** | äänite | 0.2.0 | **0.3.0** | äänite | 0.2.0 | **0.3.0** |
+| Sello | pp | −6,8 | −9,4 | **−6,4** | 70,7 | 93,8 | **75,5** | 8,0 | 1,1 | **6,8** | 499 | 304 | **452** |
+| Sello | mf | −5,3 | −9,1 | **−5,2** | 58,6 | 93,2 | **63,3** | 13,8 | 1,5 | **13,6** | 611 | 316 | **618** |
+| Sello | ff | −4,2 | −8,7 | **−4,0** | 40,4 | 92,2 | **48,8** | 25,6 | 2,0 | **22,4** | 857 | 340 | **844** |
+| Viulu | pp | −10,9 | −12,1 | **−10,0** | 90,3 | 97,5 | **91,3** | 1,5 | 0,3 | **1,8** | 716 | 374 | **598** |
+| Viulu | mf | −7,4 | −11,5 | **−8,1** | 74,7 | 96,8 | **82,0** | 5,0 | 0,5 | **5,4** | 951 | 389 | **801** |
+| Viulu | ff | −5,7 | −10,9 | **−6,0** | 58,5 | 96,1 | **66,2** | 11,9 | 0,7 | **13,6** | 1338 | 410 | **1174** |
+
+Mitä tästä voi päätellä ja mitä ei:
+
+- 0.2.0 oli selvästi äänitteitä tummempi, eikä velocity juuri muuttanut sointia (sellon kaltevuus
+  0,7 dB/okt pp–ff, äänitteissä 2,6). 0.3.0 seuraa äänitteitä kaikissa neljässä tunnusluvussa.
+- Moottorin kertoimet on **sovitettu tähän samaan aineistoon**. Taulukko näyttää, että sovitus
+  onnistui. Se ei ole riippumaton todiste siitä, että moottori kuulostaa jouselta.
+- Aineisto on yksi soitin ja yksi mikrofonin paikka (noin 1,5 m) per soitin. Vuoden 2012 sessiossa
+  ff-kaltevuus on −9 dB/okt, eli eri äänitys antaisi tummemman tavoitteen. Vanhempi aineisto valittiin,
+  koska siinä on kolme dynamiikkaa ja projektin tavoite on läheltä kuultu jousi.
+- Viulun painopiste jää äänitteitä matalammalle (801 / 951 Hz). Neljän resonanssin runko ei tavoita
+  kaikkea, mitä viulun tallan seudulla tapahtuu.
+- Kaksi tunnuslukua neljästä mittaa lähes samaa asiaa (kaltevuus ja 8+ -osuus). Yksittäisten
+  osasävelten tasoja ei ole sovitettu.
+
+**Harmonisten ulkopuolinen energia** (jäännös) on moottorissa oletuksilla 0,2–1,4 % ja äänitteissä
+0,07–0,3 %. Ero tulee `life`- ja `wildness`-säätimien luiston heilunnasta, ei kohinakerroksesta.
+Äänitteet on tehty kaukaa, ja tavoite on lähiääni, joten tätä ei ole viritetty äänitteiden tasolle.
+
+## 2. Presetit
+
+MIDI 55 ja 67, velocity 0,8 (mediaani kahdesta). Taso, huippu ja L/R-korrelaatio viiden nuotin
+soinnusta 48-55-60-64-67.
+
+| Preset | Kaltevuus | | 8+ % | | Jäännös % | | RMS dBFS | | L/R-korrelaatio | |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| | 0.2.0 | **0.3.0** | 0.2.0 | **0.3.0** | 0.2.0 | **0.3.0** | 0.2.0 | **0.3.0** | 0.2.0 | **0.3.0** |
+| Rosin Close | −10,0 | **−6,7** | 0,8 | **8,8** | 0,6 | **1,9** | −23,4 | **−16,6** | 1,00 | **1,00** |
+| Silk Tasto | −13,1 | **−8,8** | 0,1 | **2,1** | 0,2 | **0,2** | −21,9 | **−16,0** | 0,91 | **0,66** |
+| Cello Choir | −10,3 | **−7,0** | 0,7 | **6,7** | 0,5 | **0,8** | −21,9 | **−16,0** | 0,89 | **0,67** |
+| Glass Bridge | −7,5 | **−3,4** | 6,0 | **28,1** | 4,0 | **4,5** | −23,5 | **−17,8** | 0,93 | **0,74** |
+| Warm Quartet | −10,4 | **−6,4** | 0,5 | **8,2** | 0,4 | **0,8** | −22,9 | **−17,1** | 0,90 | **0,75** |
+| Fraying Hair | −8,0 | **−4,0** | 2,7 | **22,9** | 9,9 | **11,1** | −24,6 | **−18,0** | 0,97 | **0,85** |
+| Frozen Lake | −12,0 | **−7,8** | 0,2 | **4,1** | 1,0 | **1,5** | −23,1 | **−17,4** | 0,87 | **0,62** |
+| Rosin Contact | −9,9 | **−6,4** | 1,0 | **9,6** | 0,7 | **3,5** | −23,4 | **−16,6** | 1,00 | **1,00** |
+| Fraying Contact | −7,7 | **−3,4** | 4,0 | **23,4** | 9,7 | **20,5** | −25,3 | **−17,4** | 0,97 | **0,85** |
+
+- Presetien arvoihin ei ole koskettu. Sama asetus soi nyt kirkkaammin, kovempaa ja leveämpänä.
+- `bite` kuuluu nyt: Rosin Close → Rosin Contact nostaa jäännöksen 1,9 → 3,5 %. Versiossa 0.2.0
+  ero oli 0,6 → 0,7 %.
+- Rosin-presetit ovat lähes monoja, koska niiden `width` on 0,27 ja `ensemble` 0,15.
+- 0.2.0:n tasoluvut on mitattu kyllästyksen jälkeen.
+
+## 3. Lähtöaste
+
+Sama sointu `gain`-arvoilla 0,1 ja 0,65 (`life` = `vibrato` = `wildness` = `grain` = 0, velocity 0,8).
+Pienen gainin ajo on lineaarinen vertailu. Jokaiseen 10 ms:n ikkunaan sovitetaan oma kerroin, jolloin
+hidas tason muutos ei näy särönä. Jäljelle jäävä ero on aaltomuodon säröä.
+
+| | Huippu | | Tasonpudotus dB | | Särö % | |
+|---|---:|---:|---:|---:|---:|---:|
+| | 0.2.0 | **0.3.0** | 0.2.0 | **0.3.0** | 0.2.0 | **0.3.0** |
+| 1 nuotti | 0,077 | **0,205** | −0,36 | **0,00** | 1,26 | **0,000** |
+| 3 nuottia | 0,183 | **0,568** | −0,75 | **0,00** | 2,98 | **0,000** |
+| 6 nuottia | 0,246 | **0,634** | −0,93 | **0,00** | 3,84 | **0,017** |
+| 12 nuottia | 0,353 | **0,900** | −1,44 | **−0,06** | 5,72 | **0,462** |
+
+0.2.0 ajoi koko miksauksen käyrän `x / (1 + |x|)` läpi, joka säröytti jo yhtä nuottia. 0.3.0 on
+lineaarinen kynnykseen 0,70 asti. Kahdentoista nuotin soinnussa rajoitin liikuttaa tasoa 1,4 dB:n
+alueella, mikä kuuluu kompressiona eikä särönä.
+
+## 4. Kohinakerros
+
+`life` = `wildness` = 0, mf, mediaani kolmesta nuotista. Jäännös = harmonisten ulkopuolinen energia.
+
+| `grain` | Sello | Puoliväli | Viulu | 0.2.0 (sello) |
+|---:|---:|---:|---:|---:|
+| 0 | 0,05 % | 0,05 % | 0,05 % | 0,05 % |
+| 0,3 | 0,09 % | 0,10 % | 0,10 % | 0,05 % |
+| 0,65 | 0,63 % | 0,73 % | 0,67 % | 0,05 % |
+| 1,0 | 2,72 % | 3,11 % | 2,87 % | 0,06 % |
+| 1,0 ja `bite` 0,85 | 3,98 % | 4,99 % | 5,01 % | 0,08 % |
+
+Versiossa 0.2.0 `grain` ei käytännössä lisännyt kohinaa. Kuultu rouheus tuli `wildness`-säätimestä.
+
+## 5. Aaltoputken kontakti
+
+Pelkkä aaltoputken aalto, `grain` 0,95, MIDI 36–96. Vire suhteessa nuottiin ja se, soiko kerros.
+
+| Asetus | 0.2.0 | 0.3.0 |
+|---|---|---|
+| Oletus (paine 0,46, nopeus 0,48) | soi, −4 … +3 senttiä | soi, −4 … +3 senttiä |
+| Paine 0,84, nopeus 0,22, paikka 0,77 (Fraying) | vaikenee MIDI 84:stä ylöspäin | soi, −1 … +7 senttiä |
+| Paine 1,0, nopeus 0,10, paikka 0,77 | vaikenee kaikkialla | soi, −1 … +9 senttiä |
+| Paine 0,20, nopeus 0,80, paikka 0,77 | vaikenee MIDI 96:ssa | soi, −1 … +7 senttiä |
+| Paine 0 | ei pitoa | ei pitoa (tarkoituksella) |
+
+## 6. Suorituskyky
+
+Ks. [moottori.md](moottori.md#suorituskyky). 12 ääntä vie 14–28 % yhdestä ytimestä soittajien määrän
+mukaan (0.2.0: 30 %). Mittaus on tehty jaetulla palvelimella, ja luvut heiluvat ajosta toiseen
+pari prosenttiyksikköä.
+
+## 7. Testit
+
+`ctest` ajaa 83 tarkistusta noin seitsemässä sekunnissa. 0.3.0:n uudet tarkistukset mittaavat
+spektrin suoraan (osasävelten tehot staattisella asetuksella) ja sitovat sen vertailuäänitteiden
+lukuihin: 8+ -osuus mf-voimakkuudella sellolla 9–20 % ja viululla 3–8 %, velocityn vaikutus, rungon
+vaikutus, kohinan kuuluvuus, lähdön lineaarisuus, rajoittimen katto, stereokuva, kontaktin luistot
+raskaalla jousella, pitch bend ja pedaali. Testit ajetaan GitHub Actionsissa Linuxilla ja Windowsilla.
+
+## Kuuntelunäytteet
+
+[`samples/`](../samples) – tehty komennolla `python tools/make_samples.py build/jousi_render samples`.
+Jokainen näyte on tasattu −21 dBFS RMS -tasoon.
+
+| Tiedosto | Sisältö |
+|---|---|
+| `jousi-sointu.mp3` | Warm Quartet, C3-G3-C4-E4-G4 porrastettuna, velocity 0,7 |
+| `jousi-sello.mp3` | Cello Choir, C2-G2-E3-G3, velocity 0,75 |
+| `jousi-dynamiikka.mp3` | Rosin Close, G3 voimakkuuksilla 0,2 / 0,6 / 1,0 |
+| `jousi-hartsi.mp3` | Rosin Contact D3, sitten Fraying Contact D4 |
+| `jousi-lasi.mp3` | Glass Bridge, G4-D5 |

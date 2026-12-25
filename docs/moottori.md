@@ -1,0 +1,205 @@
+# Jousi – moottorin nykytila (0.3.0)
+
+Tämä tiedosto kuvaa, miten moottori toimii **nyt**. Kun koodi muuttuu, tämä päivitetään samassa
+muutoksessa. Miksi asiat päätyivät näin, lukee [kehityspäiväkirjassa](DEVLOG.md). Mittaukset ovat
+tiedostossa [mittaukset.md](mittaukset.md).
+
+Koodi: [`include/jousi/Engine.hpp`](../include/jousi/Engine.hpp), [`src/Engine.cpp`](../src/Engine.cpp),
+presetit [`include/jousi/Presets.hpp`](../include/jousi/Presets.hpp).
+
+## Signaalin kulku
+
+```
+noteOn / noteOff / setSustain / setPitchBend
+  └─ 12 ääntä (vapaa → hiljaisin vapautettu → vanhin pidetty)
+      └─ 1–4 soittajaa (ensemble), jokaisella oma vire, vibrato, jousenvaihdot ja paikka stereokuvassa
+          ├─ harmoninen runko: enintään 40 osasäveltä, painot jousesta ja rungosta
+          ├─ aaltoputkikontakti (2× ylinäytteistys) ──┐
+          ├─ hartsikohina, kitkan purkaukset ─────────┴─ rungon suodin
+          └─ summa × jousenvaihdon taso
+      └─ verhokäyrä × voimakkuus × panorointi
+  └─ DC-poisto → rajoitin → ulos (stereo)
+```
+
+Sävelkorkeus tulee aina harmonisesta rungosta. Aaltoputki ja kohina tuovat pintaa, eivätkä ne voi
+viedä säveltä epävireeseen.
+
+## 1. Harmoninen runko
+
+Jokaisella soittajalla on yksi vaihe (`phase`) ja jokaisella osasävelellä oma osoitin
+(`oscSin`, `oscCos`), jota käännetään joka näytteellä kiinteällä askeleella. Askel ja osoittimien
+paikka lasketaan uudelleen päävaiheesta 16 näytteen välein, joten osasävelet eivät ajelehdi toisistaan.
+
+Osasävelen *k* paino on neljän tekijän tulo, joka lasketaan 48 näytteen välein ja liu'utetaan
+näyte kerrallaan:
+
+| Tekijä | Kaava | Mistä riippuu |
+|---|---|---|
+| Kielen voima | `k^-e` | `e` = eksponentti, ks. alla |
+| Jousen paikka | `0,28 + 0,72·|sin(π·k·β)|` | `β` = 0,22 (tasto) … 0,055 (ponticello) |
+| Runko | pohja + neljä resonanssia + nouseva kallistus | `body` |
+| Yläpään vaimennus | `1 / (1 + (f / f_r)²)` | `f_r` = 5,5 kHz (tasto) … 9,5 kHz (ponticello) |
+
+Painot normalisoidaan niin, että soittajan teho pysyy samana soinnin muuttuessa. Lähellä
+Nyquist-taajuutta osasävelet häivytetään pois.
+
+**Eksponentti** (pienempi = kirkkaampi, alaraja 0,45):
+
+```
+e = mix(1,08; 1,60; body)                         sello … viulu
+  − mix(0,51; 0,85; body) · (velocity − 0,6)      soittovoimakkuus
+  + 0,72 · (0,45 − position)                      tasto pyöristää, ponticello terävöittää
+  + mix(0,30; 0,50; body) · (0,46 − paine)        paine terävöittää
+```
+
+Luvut on sovitettu vertailuäänitteisiin (ks. [mittaukset.md](mittaukset.md)). Sello on mezzofortessa
+lähellä sahalaitaa (`e` ≈ 1), ja pp–ff muuttaa kaltevuutta sellossa noin 2,4 ja viulussa noin
+4 dB/oktaavi.
+
+**Runko.** Resonanssien keskitaajuudet ja leveydet liukuvat `body`-säätimellä sellon ja viulun välillä
+geometrisesti, vahvistukset lineaarisesti. Puolivälissä on siis oma, alttoviulun suuntainen runkonsa
+eikä kahden spektrin ristihäivytystä.
+
+| | Resonanssit (Hz) | Vahvistukset | Pohja | Kallistus |
+|---|---|---|---|---|
+| Sello (`body` 0) | 195, 420, 760, 1750 | 0,95 / 0,25 / 3,6 / 3,6 | 0,40 | 2,4 yli 1500 Hz |
+| Viulu (`body` 1) | 285, 520, 1030, 2650 | 0,15 / 0,90 / 0,50 / 3,5 | 0,12 | 4,0 yli 1000 Hz |
+
+Kallistus on muotoa `f² / (f² + f_k²)`. Se kuvaa sitä, että runko säteilee matalimpia osasäveliä
+heikosti. Taulukko ei ole minkään soittimen mittaus vaan sovite neljään tunnuslukuun, joten yksittäisen
+resonanssin tarkkaan arvoon ei pidä nojata.
+
+**Rajoitus.** Osasäveliä on enintään 40. Matalimmilla nuoteilla ylin osasävel jää siksi mataliin
+taajuuksiin (C2: 2,6 kHz, G2: 3,9 kHz), vaikka oikea sello soi niillä korkeammalle.
+
+## 2. Aaltoputkikontakti
+
+Kaksi viivelinjaa kuvaa kielen osia jousesta tallaan ja satulaan. Malli ajetaan kahdesti jokaista
+näytettä kohden. Jousen ja kielen suhteellinen nopeus määrää pidon (`grip`): pito syntyy arvon
+ylittäessä 0,66 ja irtoaa sen laskiessa alle 0,34. Irtoaminen on *luisto*, jonka `contactReleases()`
+laskee.
+
+**Soittajan käsi (uusi 0.3.0:ssa).** Jos kontakti ei ole luistanut kolmeen jaksoon, malli keventää
+otetta (jumissa) tai lisää sitä (pelkkää liukua), kunnes kieli taas värähtelee. Ilman tätä raskas, hidas
+jousi vaikeni kokonaan ylimmissä oktaaveissa. Korjaus palautuu 1,5 sekunnin aikavakiolla.
+
+Aaltoputken aalto kulkee rungon suotimen läpi, ja sen määrä on `grain · (0,07 + 0,22 · wildness)`.
+Sen vire pysyy mittauksissa noin ±10 sentin sisällä koko alueella. Malli on silti karkea ja normalisoitu, ei
+SI-yksiköissä validoitu.
+
+## 3. Hartsikohina ja kitkan purkaukset
+
+Valkoinen kohina rajataan kaistalle, jonka alaraja on noin 94 Hz ja yläraja `position`-säätimestä
+riippuen 2,6 kHz (tasto) … 9 kHz (ponticello). Kohinan tasoa ohjaavat
+
+- `bite` = 0: lyhyt korostus jokaisella perussävelen jaksolla (alkuperäinen malli),
+- `bite` = 1: aaltoputken luistot ja liu'un määrä (0.2.0:n kontaktimalli),
+- soittovoimakkuus: kerroin `0,55 + 0,75 · velocity`,
+- `grain`: määrä `grain · (0,045 + 0,14 · grain)`.
+
+Kohina ja aaltoputken aalto summataan ja ajetaan **rungon suotimen** läpi: neljä kaistanpäästöä
+samoilla keskitaajuuksilla ja vahvistuksilla kuin yllä, ylipäästö kallistukselle ja suora pohja.
+Kitkaäänet saavat siis saman värin kuin sävel. Sellon runko päästää kohinakaistasta vähemmän läpi,
+joten taso tasataan kertoimella 1,9 (sello) … 1,0 (viulu).
+
+Mitattu vaikutus (`life` = `wildness` = 0, mf): harmonisten ulkopuolinen energia on `grain` 0,3:lla
+noin 0,1 %, 0,65:llä 0,7 % ja 1,0:lla 3 %. Versiossa 0.2.0 `grain` 1,0 lisäsi sitä 0,01 prosenttiyksikköä.
+
+## 4. Soittajan elämä
+
+- **Jousenvaihdot.** Jokaisella soittajalla on oma jousen kierto, 2,0–5,9 s yhtä vetoa kohden
+  (`speed`). Vaihdossa taso notkahtaa (`life`), ja `bowChange` lisää hidastumisen, paineen hellityksen
+  ja uuden vedon tarttumisen.
+- **Vibrato.** 3,9–5,7 Hz soittajasta riippuen, syvyys `vibrato · (5 + 19 · vibrato)` senttiä
+  (enintään ±24), häipyy sisään verhokäyrän mukana.
+- **Ajelehtiminen.** `life` liikuttaa virettä hitaasti enintään ±8 senttiä ja painetta ±0,12.
+- **Luiston ajoitus.** `life` ja `wildness` heiluttavat luiston hetkeä. Tämä on soinnin karheuden
+  päälähde, ja sen kohina kasvaa osasävelen järjestysnumeron mukana. Määrät ovat noin puolet 0.2.0:sta,
+  koska yläsävelet ovat nyt paljon voimakkaampia.
+
+## 5. Ensemble ja stereokuva
+
+`ensemble` tuo soittajat mukaan yksi kerrallaan:
+
+| `ensemble` | Soittajia | Kuva (`width` = 1) |
+|---|---|---|
+| 0 | 1 | keskellä |
+| 0,5 | 2 täysillä, kolmas puolella | laidoilla ±0,92 |
+| 1 | 4 | laidat ±0,92, sisäpari ±0,35 |
+
+Tasot: `1`, `min(1, 2e)`, `clamp(2e − 0,5)`, `clamp(2e − 1)`. Summa normalisoidaan tehon mukaan.
+Virepoikkeamat täydellä ensemblellä ovat noin −3, +5, −8 ja +10 senttiä, ja ne skaalautuvat
+`ensemble`-arvolla. `width` kertoo panoroinnin: 0 antaa molempiin kanaviin saman signaalin.
+Soittajaa, jonka taso on nolla, ei lasketa lainkaan.
+
+## 6. Lähtöaste
+
+- Äänen taso: `0,40 · gain · (0,16 + 0,84 · velocity)`. Yksi mf-nuotti on noin −25 dBFS RMS / kanava,
+  viiden nuotin sointu noin −17 dBFS.
+- DC-poisto 45 ms:n aikavakiolla.
+- **Rajoitin.** Kynnyksen 0,70 alla lähtö on täsmälleen lineaarinen. Sen yli vahvistus seuraa huippua
+  heti, pitää 50 ms ja palautuu 150 ms:n aikavakiolla, ja huippu jää alle 0,97:n. Ei ennakointia eikä
+  viivettä. `limiterGain()` kertoo tämänhetkisen vahvistuksen (1 = ei rajoita).
+
+## Parametrit
+
+Kaikki paitsi `attack` ja `release` ovat välillä 0–1 ja tasoitetaan noin 35 ms:n aikavakiolla.
+
+| Säädin | Oletus | Vaikutus |
+|---|---:|---|
+| `body` | 0,42 | 0 sello … 1 viulu: rungon resonanssit, kaltevuus ja velocityn herkkyys |
+| `pressure` | 0,46 | Jousen paine: terävöittää sointia, lisää pitoa kontaktissa |
+| `speed` | 0,48 | Jousen nopeus: vedon pituus, taso, kitkan artikulaatio |
+| `position` | 0,45 | 0 sul tasto … 1 sul ponticello: jousen paikka, kirkkaus, kohinan kaista |
+| `grain` | 0,30 | Hartsikohinan ja aaltoputken määrä |
+| `wildness` | 0,14 | Luiston epäsäännöllisyys, yläsävelten värinä, aaltoputken osuus |
+| `life` | 0,45 | Hidas ajelehtiminen, jousenvaihdon notkahdus, luiston heilunta |
+| `vibrato` | 0,25 | Vibraton syvyys |
+| `ensemble` | 0,50 | Soittajien määrä (1–4) ja virepoikkeamat |
+| `width` | 0,72 | Stereoleveys |
+| `attack` | 0,65 s | 0,015–12 s, S-muotoinen nousu |
+| `release` | 1,4 s | 0,03–18 s |
+| `gain` | 0,65 | Lähtötaso, lineaarinen kynnykseen asti |
+| `bite` | 0 | Kitkakohinan ajoitus: jakson tahti → kontaktin luistot |
+| `bowChange` | 0 | Jousenvaihdon hidastus, hellitys ja uusi tarttuminen |
+
+`velocity` vaikuttaa kolmeen asiaan: tasoon, yläsävelten kaltevuuteen ja kohinan määrään.
+
+## Rajapinta
+
+```cpp
+jousi::Engine engine;                    // noin 1,6 Mt, varaa kerran (esim. make_unique)
+engine.setParameters(params);            // ennen prepare-kutsua arvot tulevat heti voimaan
+engine.prepare(sampleRate);              // 32–96 kHz
+engine.noteOn(60, 0.8f);                 // MIDI 36–96, velocity 0–1
+engine.setPitchBend(2.0f);               // puolisävelaskelia, ±24, tasoitettu
+engine.setSustain(true);                 // pedaali: noteOff odottaa, kunnes pedaali nousee
+engine.process(left, right, frames);     // tai tick()
+```
+
+Kaikki kutsut samasta audiosäikeestä. `prepare`-kutsun jälkeen moottori ei varaa muistia, lukitse eikä
+tee I/O:ta. Viivettä ei ole. Sama siemen ja samat kutsut tuottavat saman äänen lohkokoosta riippumatta.
+
+## Suorituskyky
+
+Mitattu yhdellä ytimellä (Xeon 2,3 GHz, GCC 13 `-O3`, 48 kHz), 12 ääntä:
+
+| Asetus | Soittajia / ääni | 0.2.0 | 0.3.0 |
+|---|---:|---:|---:|
+| Rosin Close (`ensemble` 0,15) | 2 | 30,6 % | 14,0 % |
+| Oletus (`ensemble` 0,50) | 3 | 30,7 % | 21,2 % |
+| Warm Quartet (`ensemble` 0,93) | 4 | 30,5 % | 28,4 % |
+
+Yksi soittaja maksaa noin puolet entisestä. Hitaat laskut (jousen kierto, vibrato, kertoimet) tehdään
+16 näytteen välein, ja osasävelten silmukka vektoroituu. Suurin jäljellä oleva kuluerä on
+aaltoputkikontakti.
+
+## Tunnetut rajat
+
+- Presetit ovat lähtökohtia. 0.3.0 on viritetty mittauksilla, ei vielä korvalla.
+- Enintään 40 osasäveltä (ks. kohta 1).
+- Ohjausväli on 16 näytettä näytteenottotaajuudesta riippumatta, eli 96 kHz:llä hitaat arvot päivittyvät
+  tiheämmin kuin 48 kHz:llä. Ero on mitattu spektristä pieneksi, mutta ääni ei ole bitilleen sama.
+- Ei MPE:tä, ei mod wheel- tai aftertouch-kytkentöjä (ne kuuluvat plugin-kuoreen).
+- Ei kaikua, chorusta tai muuta tilaefektiä.
+- Jousen nopeudesta mallinnetaan itseisarvo. Suunnan etumerkki ei vaihdu.

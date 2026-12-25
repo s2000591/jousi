@@ -1,5 +1,7 @@
 # Jousi 0.2.0
 
+> **Historiallinen kuvaus versiosta 0.2.0.** Osa luvuista ja rajoituksista ei enää päde. Nykytila: [moottori.md](moottori.md), muutokset: [DEVLOG.md](DEVLOG.md).
+
 ## Mitä muuttui
 
 Uudet parametrit ovat `Parameters`-rakenteen lopussa. Aiemmat alustukset asettavat molemmat arvoon nolla. Rajat ovat 0–1 ja tasoitusaika noin 35 ms. Käynnistyksessä aseta halutut arvot ennen `prepare`-kutsua, jotta ne tulevat heti voimaan.
