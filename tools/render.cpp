@@ -2,6 +2,12 @@
 // Usage: jousi_render out.wav [--preset N|"Name"] [--notes 48,55,60] [--vel 0.8]
 //        [--hold 4] [--tail 1.5] [--sr 48000] [--seed 123] [--stagger 0]
 //        [--set name=value]...   (name = any Parameters field)
+//        [--score file] [--bend semitones]
+// A score plays one melodic line instead of --notes. Lines, times in seconds:
+//   n start end midi velocity    a note; it is slurred to the next one when
+//                                that starts within 30 ms of its end
+//   v time velocity              dynamics inside a note (crescendo, diminuendo)
+//   # comment
 // Writes a 32-bit float stereo WAV. Exit code 2 on bad arguments.
 #include "jousi/Engine.hpp"
 #include "jousi/Presets.hpp"
@@ -11,6 +17,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
+#include <sstream>
 #include <memory>
 #include <string>
 #include <vector>
@@ -24,7 +32,7 @@ static bool setField(Parameters& p,const std::string& key,float v) {
         {"life",&Parameters::life},{"vibrato",&Parameters::vibrato},{"ensemble",&Parameters::ensemble},
         {"width",&Parameters::width},{"attack",&Parameters::attack},{"release",&Parameters::release},
         {"gain",&Parameters::gain},{"bite",&Parameters::bite},{"bowChange",&Parameters::bowChange},
-        {"depth",&Parameters::depth},{"focus",&Parameters::focus},
+        {"depth",&Parameters::depth},{"focus",&Parameters::focus},{"resonance",&Parameters::resonance},
     };
     for(const auto& f:fields) if(key==f.name){p.*(f.member)=v;return true;}
     return false;
@@ -35,7 +43,8 @@ int main(int argc,char** argv) {
     if(argc<2){std::fprintf(stderr,"usage: jousi_render out.wav [options], see tools/render.cpp\n");return 2;}
     Parameters p{};
     std::vector<int> notes{55};
-    float vel=.8f,hold=4,tail=1.5f,stagger=0;int sr=48000;std::uint32_t seed=123;
+    float vel=.8f,hold=4,tail=1.5f,stagger=0,bend=0;int sr=48000;std::uint32_t seed=123;
+    std::string score;
     for(int i=2;i<argc;++i) {
         const std::string a=argv[i];
         auto next=[&]()->const char*{if(i+1>=argc){std::fprintf(stderr,"missing value for %s\n",a.c_str());std::exit(2);}return argv[++i];};
@@ -52,6 +61,8 @@ int main(int argc,char** argv) {
         else if(a=="--tail") tail=float(std::atof(next()));
         else if(a=="--stagger") stagger=float(std::atof(next()));
         else if(a=="--sr") sr=std::atoi(next());
+        else if(a=="--score") score=next();
+        else if(a=="--bend") bend=float(std::atof(next()));
         else if(a=="--seed") seed=std::uint32_t(std::strtoul(next(),nullptr,10));
         else if(a=="--set"){
             const std::string v=next();const auto eq=v.find('=');
@@ -59,11 +70,41 @@ int main(int argc,char** argv) {
         } else {std::fprintf(stderr,"unknown option %s\n",a.c_str());return 2;}
     }
     auto engine=std::make_unique<Engine>();
-    engine->setParameters(p);engine->prepare(sr,seed);
+    engine->setParameters(p);engine->setPitchBend(bend);engine->prepare(sr,seed);
+    struct Note {double start,end;int midi;float velocity;};
+    struct Dynamic {double time;float velocity;};
+    std::vector<Note> line;std::vector<Dynamic> dynamics;
+    if(!score.empty()) {
+        std::ifstream in(score);
+        if(!in){std::fprintf(stderr,"cannot read %s\n",score.c_str());return 2;}
+        std::string row;
+        while(std::getline(in,row)) {
+            std::istringstream s(row);char kind=0;s>>kind;
+            if(kind=='n'){Note n{};if(s>>n.start>>n.end>>n.midi>>n.velocity) line.push_back(n);}
+            else if(kind=='v'){Dynamic d{};if(s>>d.time>>d.velocity) dynamics.push_back(d);}
+        }
+        if(line.empty()){std::fprintf(stderr,"no notes in %s\n",score.c_str());return 2;}
+        hold=float(line.back().end);
+    }
     const std::size_t holdFrames=std::size_t(hold*float(sr)),total=holdFrames+std::size_t(tail*float(sr));
     const std::size_t gap=std::size_t(stagger*float(sr));
     std::vector<float> l(total),r(total);
     std::size_t done=0,nextNote=0;
+    if(!line.empty()) {
+        // One line: slur while the notes touch, new stroke after a rest.
+        std::size_t note=0,dyn=0;int sounding=-1;double until=0;
+        for(;done<total;++done) {
+            const double t=double(done)/sr;
+            if(sounding>=0&&t>=until&&(note>=line.size()||line[note].start-until>.03)){engine->noteOff(sounding);sounding=-1;}
+            if(note<line.size()&&t>=line[note].start) {
+                const auto& n=line[note++];
+                if(sounding<0||!engine->legato(sounding,n.midi,n.velocity)){if(sounding>=0)engine->noteOff(sounding);engine->noteOn(n.midi,n.velocity);}
+                sounding=n.midi;until=n.end;
+            }
+            while(dyn<dynamics.size()&&t>=dynamics[dyn].time){if(sounding>=0)engine->legato(sounding,sounding,dynamics[dyn].velocity);++dyn;}
+            const auto s=engine->tick();l[done]=s.left;r[done]=s.right;
+        }
+    }
     while(done<total) {
         while(nextNote<notes.size()&&done>=nextNote*gap){engine->noteOn(notes[nextNote],vel);++nextNote;}
         if(done==holdFrames) engine->allNotesOff();

@@ -19,6 +19,9 @@ SAMPLES = {
     'dynamiikka': [['--preset', 'Rosin Close', '--notes', '55', '--hold', 3.5, '--tail', 1.2, '--vel', v] for v in (.2, .6, 1.0)],
     'hartsi': [['--preset', 'Rosin Contact', '--notes', '50', '--hold', 7, '--tail', 2, '--vel', .8],
                ['--preset', 'Fraying Contact', '--notes', '62', '--hold', 7, '--tail', 2, '--vel', .8]],
+    # 0.5.0: mitattu runko. Sama fraasi vanhalla (Cello Dark) ja uudella (Cello Solo) soolosellolla.
+    'soolo': [['--preset', 'Cello Dark', '--score', 'tools/fraasi.txt', '--tail', 1.5],
+              ['--preset', 'Cello Solo', '--score', 'tools/fraasi.txt', '--tail', 2.5]],
     'lasi': [['--preset', 'Glass Bridge', '--notes', '67,74', '--stagger', .5, '--hold', 8, '--tail', 3, '--vel', .7]],
 }
 

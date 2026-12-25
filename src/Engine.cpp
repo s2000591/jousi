@@ -6,6 +6,8 @@
 
 namespace jousi {
 namespace {
+#include "CelloBody.inc"
+constexpr int maxPartials=80;
 constexpr float pi = 3.14159265358979323846f;
 constexpr float tau = 2*pi;
 float unit(float x, float fallback=.5f) noexcept {return std::isfinite(x)?std::clamp(x,0.f,1.f):fallback;}
@@ -44,15 +46,31 @@ constexpr float waveLevel=.25f;
 constexpr float panBase[4]={-.92f,.92f,.35f,-.35f};
 // Position of each partial in the series, 0..1, for the bow's uneven grip on the top.
 constexpr auto smallestFactor=[]{
-    std::array<int,41> t{};
-    for(int k=2;k<=40;++k) {t[std::size_t(k)]=k;for(int f=2;f*f<=k;++f) if(k%f==0){t[std::size_t(k)]=f;break;}}
+    std::array<int,maxPartials+1> t{};
+    for(int k=2;k<=maxPartials;++k) {t[std::size_t(k)]=k;for(int f=2;f*f<=k;++f) if(k%f==0){t[std::size_t(k)]=f;break;}}
     return t;
 }();
 constexpr auto partialOrder=[]{
-    std::array<float,40> t{};
-    for(int i=0;i<40;++i) t[std::size_t(i)]=float(i)/39.f;
+    std::array<float,maxPartials> t{};
+    for(int i=0;i<maxPartials;++i) t[std::size_t(i)]=i<40 ? float(i)/39.f : 1.f;
     return t;
 }();
+// log2 of the partial number, for the body-response lookup.
+const auto partialLog2=[]{
+    std::array<float,maxPartials> t{};
+    for(int i=0;i<maxPartials;++i) t[std::size_t(i)]=std::log2(float(i+1));
+    return t;
+}();
+// Smoothed magnitude of the modal body at log2(Hz), cello scale.
+float bodyLevel(float log2Hz) noexcept {
+    const float x=std::clamp((log2Hz-5.643856f)*3.f,0.f,float(celloBands-1)-.001f);
+    const int i=int(x);
+    return mix(celloBand[i],celloBand[i+1],x-float(i));
+}
+// Friction layers ahead of the modal body, relative to the formant filter path.
+constexpr float rawLayerLevel=1.0f;
+// Bow hiss that reaches the microphone past the body, above about 1.5 kHz.
+constexpr float airLevel=3.0f;
 } // namespace
 
 // Linear interpolation between the taps i and i+1 samples back; 1 <= i <= delaySize-2.
@@ -148,7 +166,10 @@ float Engine::Player::contactModel(const Shared& sh,float pitch,float beta,float
 // comb with softened notches, rounded stick/slip edge, and morphing body resonances.
 void Engine::Player::updateWeights(const Shared& sh,float pitch,float beta,float pressure,float velocity,const Parameters& p) noexcept {
     const float sr=sh.sr;
-    const int count=std::clamp(int(.43f*sr/pitch),1,partials);
+    static_assert(partials==maxPartials&&modalCount==celloModes,"table sizes");
+    const float res=p.resonance;
+    const bool modal=res>1.e-6f;
+    const int count=std::clamp(int(.43f*sr/pitch),1,modal?partials:legacyPartials);
     // Source slope as amplitude k^-exponent. Calibrated against the older Iowa
     // sessions with tools/measure_engine.py: at mezzo forte the cello sits near
     // a sawtooth, and from pp to ff the slope moves about 2.6 dB/oct (cello)
@@ -157,11 +178,17 @@ void Engine::Player::updateWeights(const Shared& sh,float pitch,float beta,float
         -mix(.51f,.85f,p.body)*(velocity-.6f)
         +.72f*(.45f-p.position)
         +mix(.30f,.50f,p.body)*(.46f-pressure));
+    // With the modal body the string force is the one separated from the
+    // recordings: steeper on the low strings (C about k^-1.46, A about
+    // k^-0.54 at ff), and about 0.3 flatter from pp to ff on every string.
+    const float log2Pitch=modal ? std::log2(pitch)-sh.bodyShift : 0.f;
+    const float measured=modal ? std::max(.45f,std::clamp(1.46f-.51f*(log2Pitch-6.3227f),.50f,1.50f)
+        +.39f*(1-velocity)+.72f*(.45f-p.position)+.30f*(.46f-pressure)) : 0.f;
     // A soft stroke radiates less treble on the bass strings. Fade by
     // sounding pitch, so a bend does not abruptly change the register.
     const float depth=p.depth*(1-p.body);
     const float low=depth*unit((290.f-pitch)/160.f);
-    const float slope=exponent+depth*.31f+low*(.36f-.41f*velocity);
+    const float slope=(modal?mix(exponent,measured,res):exponent)+depth*.31f+low*(.36f-.41f*velocity);
     // Let the middle strings retain some upper harmonics as the
     // fundamental crosses a strong body peak. Ease into the high register.
     const float presence=depth*(.93f*peak(pitch,196.f,61.f)-.44f*unit((pitch-236.f)/60.f))
@@ -204,6 +231,14 @@ void Engine::Player::updateWeights(const Shared& sh,float pitch,float beta,float
         const float roll=1.f/(1.f+r*r);
         const float fade=unit((.46f*sr-f)/(.035f*sr));
         next[std::size_t(i)]=source*radiation*roll*fade;
+        if(modal) {
+            // The body follows the voices: leave the partial flat here and
+            // normalize by what the smoothed body response will let through.
+            const float flat=source*fade;
+            const float heard=mix(next[std::size_t(i)],flat*bodyLevel(log2Pitch+partialLog2[std::size_t(i)]),res);
+            next[std::size_t(i)]=mix(next[std::size_t(i)],flat,res);
+            total+=heard*heard;
+        } else
         total+=next[std::size_t(i)]*next[std::size_t(i)];
         if(phaseActive) {
             // Unit-length complex rotation. Partial phases turn by different
@@ -387,7 +422,10 @@ float Engine::Player::tick(const Shared& sh,float pitch,float env,float velocity
     const float texture=p.grain*(.045f+.14f*p.grain)*drive*noise*dynamics
         *(1+.7f*p.wildness*std::abs(contact));
     const float physicalMix=p.grain*(.07f+.22f*p.wildness);
-    const float layers=bodyFilter(sh,texture+waveLevel*physicalMix*soft(physical*5));
+    const float raw=texture+waveLevel*physicalMix*soft(physical*5);
+    air=texture*turnDip;
+    float layers=bodyFilter(sh,raw);
+    if(p.resonance>1.e-6f) layers=mix(layers,rawLayerLevel*raw,p.resonance);
     // The cello body passes less of the noise band; even out the knob across the morph.
     const float tone=tonal*(1-.10f*p.grain)+layerLevel*mix(1.9f,1.f,p.body)*layers;
     return tone*turnDip*(.75f+.25f*p.speed);
@@ -395,6 +433,29 @@ float Engine::Player::tick(const Shared& sh,float pitch,float env,float velocity
 
 // Parallel bandpass modes keep a short phase-dependent memory between
 // fingers. Coefficients stay fixed during automation. Only the mix changes.
+void Engine::Modal::design(float sr,float scale,float side) noexcept {
+    for(int i=0;i<modalCount;++i) {
+        const float f=celloModeHz[i]*scale;
+        if(f>.45f*sr) {b0[i]=a1[i]=a2[i]=gl[i]=gr[i]=0;continue;}
+        const float w=tau*f/sr,alpha=std::sin(w)/(2*celloModeQ[i]);
+        b0[i]=alpha/(1+alpha);a1[i]=-2*std::cos(w)/(1+alpha);a2[i]=(1-alpha)/(1+alpha);
+        gl[i]=celloModeLeft[i];
+        gr[i]=mix(celloModeLeft[i],celloModeRight[i],side);
+    }
+}
+void Engine::Modal::clear() noexcept {z1l.fill(0);z2l.fill(0);z1r.fill(0);z2r.fill(0);}
+// Band-pass resonators with unit peak gain, summed with signed gains.
+Stereo Engine::Modal::tick(Stereo x) noexcept {
+    const float l=x.left+1e-20f,r=x.right+1e-20f; // keeps the recursions out of denormals
+    float sl=0,sr=0;
+    for(int i=0;i<modalCount;++i) {
+        const float ul=l*b0[i],yl=ul+z1l[i];
+        z1l[i]=z2l[i]-a1[i]*yl;z2l[i]=-ul-a2[i]*yl;sl+=gl[i]*yl;
+        const float ur=r*b0[i],yr=ur+z1r[i];
+        z1r[i]=z2r[i]-a1[i]*yr;z2r[i]=-ur-a2[i]*yr;sr+=gr[i]*yr;
+    }
+    return {sl,sr};
+}
 Stereo Engine::Mode::tick(Stereo x) noexcept {
     const auto channel=[&](float in,float& first,float& second) {
         const float u=in*b0, y=u+first;
@@ -418,6 +479,7 @@ void Engine::prepare(double rate,std::uint32_t seed) noexcept {
         modes_[i]={-2*std::cos(w)/(1+alpha),(1-alpha)/(1+alpha),alpha/(1+alpha)};
     }
     stealDecay_=1-coeff(sr_,.0018f);
+    airCoeff_=1.f-std::exp(-tau*1500.f/sr_);
     dcCoeff_=coeff(sr_,.045f);
     limRelease_=coeff(sr_,.150f);limHoldSamples_=int(.050f*sr_);
     auto& s=shared_;
@@ -430,6 +492,7 @@ void Engine::prepare(double rate,std::uint32_t seed) noexcept {
 void Engine::reset() noexcept {
     for(auto& v:voices_) {v.note=-1;v.held=v.sustained=false;v.env=0;v.age=0;}
     for(auto& m:modes_) m.z1=m.z2={};
+    modal_.clear();modalBody_=modalSide_=-1;modalIdle_=true;airLow_={};
     stolen_={};releases_=0;
     current_=targets_;counter_=0;dcL_=dcR_=0;
     bend_=bendTarget_;limEnv_=0;limGain_=1;limHold_=0;
@@ -442,7 +505,7 @@ void Engine::setParameters(Parameters p) noexcept {
     p.ensemble=unit(p.ensemble);p.width=unit(p.width);p.gain=unit(p.gain);
     p.attack=safeRange(p.attack,.015f,12.f,.65f);p.release=safeRange(p.release,.03f,18.f,1.4f);
     p.bite=unit(p.bite,0.f);p.bowChange=unit(p.bowChange,0.f);
-    p.depth=unit(p.depth,0.f);p.focus=unit(p.focus);
+    p.depth=unit(p.depth,0.f);p.focus=unit(p.focus);p.resonance=unit(p.resonance,0.f);
     targets_=p;
 }
 void Engine::setPitchBend(float semitones) noexcept {bendTarget_=safeRange(semitones,-24.f,24.f,0.f);}
@@ -460,6 +523,13 @@ void Engine::updateShared() noexcept {
     releaseCoeff_=coeff(sr_,p.release*.19f);
     // Rosin hiss reaches higher near the bridge.
     s.cNoiseHigh=1.f-std::exp(-tau*mix(2600.f,9000.f,p.position)/sr_);
+    // The modal body scales as a whole towards the violin (about a twelfth).
+    s.bodyShift=p.body*1.459432f;
+    const float side=.25f+.75f*p.width;
+    if(p.resonance>1.e-6f&&(std::abs(p.body-modalBody_)>1e-5f||std::abs(side-modalSide_)>1e-4f)) {
+        modal_.design(sr_,std::exp2(s.bodyShift),side);
+        modalBody_=p.body;modalSide_=side;
+    }
     if(std::abs(p.body-bodyNow_)<1e-5f) return;
     bodyNow_=p.body;
     // Resonances slide between the instruments, so the middle is a viola-like
@@ -540,11 +610,12 @@ Stereo Engine::tick() noexcept {
     JOUSI_SMOOTH(grain);JOUSI_SMOOTH(wildness);JOUSI_SMOOTH(life);JOUSI_SMOOTH(vibrato);
     JOUSI_SMOOTH(ensemble);JOUSI_SMOOTH(width);JOUSI_SMOOTH(attack);JOUSI_SMOOTH(release);JOUSI_SMOOTH(gain);
     JOUSI_SMOOTH(bite);JOUSI_SMOOTH(bowChange);
-    JOUSI_SMOOTH(depth);JOUSI_SMOOTH(focus);
+    JOUSI_SMOOTH(depth);JOUSI_SMOOTH(focus);JOUSI_SMOOTH(resonance);
 #undef JOUSI_SMOOTH
     if(control_<=0){control_=controlInterval;updateShared();}
     --control_;
-    Stereo out=stolen_;
+    Stereo out=stolen_,air{};
+    const bool modal=current_.resonance>1.e-6f;
     stolen_.left=std::abs(stolen_.left)>1e-10f ? stolen_.left*stealDecay_ : 0;
     stolen_.right=std::abs(stolen_.right)>1e-10f ? stolen_.right*stealDecay_ : 0;
     // Ensemble brings the players in one after another: 0 is a soloist in the
@@ -580,6 +651,7 @@ Stereo Engine::tick() noexcept {
             gr[i]=share[i]*std::sqrt(.5f*(1+pan));
             const float a=player.tick(shared_,v.pitch,env,v.velocity,current_)*gain;
             v.last.left+=a*gl[i];v.last.right+=a*gr[i];
+            if(modal){const float h=player.air*gain;air.left+=h*gl[i];air.right+=h*gr[i];}
         }
         out.left+=v.last.left;out.right+=v.last.right;
         releases_+=v.players[0].released;
@@ -598,6 +670,16 @@ Stereo Engine::tick() noexcept {
     } else {
         for(auto& m:modes_) m.z1=m.z2={};
     }
+    if(current_.resonance>1.e-6f) {
+        const Stereo wet=modal_.tick(out);
+        out.left=mix(out.left,wet.left,current_.resonance);
+        out.right=mix(out.right,wet.right,current_.resonance);
+        // The hiss of the hair is heard directly as well, not only through the body.
+        airLow_.left=smooth(airLow_.left,air.left,airCoeff_);airLow_.right=smooth(airLow_.right,air.right,airCoeff_);
+        out.left+=airLevel*current_.resonance*(air.left-airLow_.left);
+        out.right+=airLevel*current_.resonance*(air.right-airLow_.right);
+        modalIdle_=false;
+    } else if(!modalIdle_) {modal_.clear();airLow_={};modalIdle_=true;}
     dcL_=smooth(dcL_,out.left,dcCoeff_);dcR_=smooth(dcR_,out.right,dcCoeff_);
     out.left-=dcL_;out.right-=dcR_;
     if(!std::isfinite(out.left)||!std::isfinite(out.right)){reset();return {};}

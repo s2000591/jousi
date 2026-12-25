@@ -2,6 +2,48 @@
 
 Uusin merkintä on ensin. Tässä eritellään koodin muutokset, mittaukset ja kuuntelutulkinnat. Versiosta 0.3.0 alkaen kuuntelunäytteet ovat kansiossa `samples/`; sitä vanhemmat olivat erillisessä kuuntelupaketissa.
 
+## 25.12.2026 · 0.5.0 – mitattu sellon runko
+
+[Moottori](moottori.md#mitattu-runko-resonance) · [Mittaukset](mittaukset.md#mitattu-runko-050)
+
+**Miksi.** Omistajan kuuntelupalaute 0.4.0:n Walton-parista: sello pörisee kuin saha-aalto, ja ero
+alkuperäiseen kuuluu jo ensimmäisinä sekunteina. Mittaus vahvisti: verhokäyrä sykki perustaajuudella
+kaistalla 0,8–3,2 kHz kolmesta viiteen kertaa syvemmin kuin äänitteessä. Syy oli rakenteessa, ei
+säädöissä. Runko oli osasävelten painoja, jolloin kaikki osasävelet ovat samassa vaiheessa ja niiden
+tasot muuttuvat tasaisesti. 0.4.0:n `depth` ja `focus` muuttivat spektriä mutta eivät tätä.
+
+**Mitä tehtiin.**
+
+1. Iowan sellonäytteistä (436 nuottia, kaksi sarjaa) erotettiin jousen lähdespektri ja kopan vaste.
+2. Vasteeseen sovitettiin 135 resonanssia, joiden läpi kaikki ääni kulkee (`resonance`).
+3. Lähteen kaltevuus riippuu nyt kielestä ja voimakkuudesta mittauksen mukaan, osasäveliä enintään 80.
+4. Jousen suhina kuuluu myös rungon ohi.
+5. Presetit Cello Solo ja Cello Section. `jousi_render --score` ja `--bend`. Näyte `jousi-soolo.mp3`.
+
+**Kompromissit ja varaukset.**
+
+- Vanha malli jäi rinnalle (`resonance` = 0), jotta aiemmat presetit eivät muutu. Kaksi runkomallia on
+  ylläpitotaakka; jos uusi osoittautuu kuunneltuna paremmaksi, vanha kannattaa poistaa.
+- Lähteen ja rungon erottelu nojaa oletukseen ff-nuottien 6 dB/oktaavin keskikaltevuudesta.
+- Rungon tasapaino on 2012-sarjasta. Vanhempi sarja, johon 0.3.0 sovitettiin, on yli 1 kHz:n alueella
+  noin 10 dB kirkkaampi. Sarjat eroavat soittimen tai mikrofonin paikan verran, eikä kumpikaan ole "oikea".
+- Yli 700 Hz:n resonanssit ovat tilastollisia. Suhinan taso on sovitettu yhteen konserttiäänitteeseen.
+- Konserttiäänitteen vertailussa kaiku lisättiin jälkikäteen. Kuivana moottori sykkii yhä enemmän kuin
+  salissa äänitetty sello (0,49 vastaan 0,34), mutta suunnilleen saman verran kuin kaiuttomassa huoneessa
+  äänitetty.
+- Viulun suuntaan runko vain siirtyy ylöspäin. Viulua ei ole mitattu.
+- Rungon mittaus- ja sovitusskriptit eivät ole vielä repossa, vain valmis taulukko.
+
+**Tarkistukset.** 121/121 (Release, ASan ja UBSan). Vanhat presetit ja näytteet tavulleen ennallaan.
+Windowsia ei ajettu paikallisesti; CI ajaa sen. Isäntäohjelmassa ei testattu.
+
+**Kuuntelu.** Ei kuunneltu ennen julkaisua. Kysymykset:
+
+1. Onko pörinä poissa Cello Solosta? Jos ei, missä rekisterissä se kuuluu?
+2. Onko Cello Solo liian tumma tai ontto? `position` kirkastaa, `velocity` samoin.
+3. Kuuluuko suhina luontevana jousen äänenä vai erillisenä kohinana?
+4. Kuulostaako jokin yksittäinen nuotti selvästi muita kovemmalta tai ohuemmalta (resonanssin kohdalla)?
+
 ## 25.12.2026 · 0.4.0 – sidonta ja matalan sellon kaksi painotusta
 
 **Miksi.** Aiemmassa erillisessä Laulava-kokeessa pitkä D tummui äkisti kesken fraasin.

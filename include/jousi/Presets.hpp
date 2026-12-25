@@ -9,7 +9,7 @@ struct Preset { std::string_view name; Parameters parameters; };
 // brighter and velocity sensitive, with audible grain and an ensemble up to
 // four players. The two solo presets below are listening tests,
 // not yet finished by ear.
-inline constexpr std::array<Preset,11> presets{{
+inline constexpr std::array<Preset,13> presets{{
     // body, pressure, speed, position, grain, wildness, life, vibrato,
     // ensemble, width, attack seconds, release seconds, gain
     {"Rosin Close", {.12f,.58f,.39f,.48f,.65f,.24f,.47f,.18f,.15f,.27f,.16f,.60f,.70f}},
@@ -25,5 +25,8 @@ inline constexpr std::array<Preset,11> presets{{
     // Matched solo strokes. Only the balance of the low body modes changes.
     {"Cello Dark", {0.f,.44f,.46f,.28f,.22f,.12f,.53f,.68f,0.f,0.f,.15f,.46f,.65f,.72f,.4f,1.f,.04f}},
     {"Cello Carry", {0.f,.44f,.46f,.28f,.22f,.12f,.53f,.68f,0.f,0.f,.15f,.46f,.65f,.72f,.4f,1.f,.96f}},
+    // Measured modal body (resonance = 1). Solo: one player; Section: four desks.
+    {"Cello Solo", {0.f,.46f,.46f,.48f,.25f,.10f,.50f,.55f,0.f,.50f,.09f,.30f,.65f,.72f,.4f,0.f,.5f,1.f}},
+    {"Cello Section", {.0f,.47f,.44f,.31f,.29f,.12f,.80f,.37f,.87f,.95f,1.30f,3.00f,.72f,0.f,0.f,0.f,.5f,1.f}},
 }};
 } // namespace jousi

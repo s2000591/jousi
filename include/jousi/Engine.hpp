@@ -23,6 +23,7 @@ struct Parameters {
     float bowChange = 0.f;   // deceleration, unloading and regrip at each turn
     float depth = 0.f;       // additional low body response, fades towards violin
     float focus = .5f;      // balance of the lower and upper body modes
+    float resonance = 0.f;  // measured modal cello body after the voices; 0 keeps the formant model
 };
 struct Stereo { float left{}, right{}; };
 
@@ -56,7 +57,9 @@ public:
     float limiterGain() const noexcept { return limGain_; }
 
 private:
-    static constexpr int partials = 40;
+    static constexpr int partials = 80;        // with the modal body; the formant model keeps 40
+    static constexpr int legacyPartials = 40;
+    static constexpr int modalCount = 135;
     static constexpr int lanes = 8;            // independent harmonic recurrences
     static constexpr int controlInterval = 16; // samples between slow updates
     static constexpr int weightInterval = 48;  // samples between spectrum updates
@@ -70,6 +73,7 @@ private:
         float cMotion{}, cTurn{}, cDrift{}, cContact{}, cRos{}, cSlip{};
         float cNoiseLow{}, cNoiseHigh{}, cScrape{}, cWaveDC{};
         float bend{1};
+        float bodyShift{};   // log2 of the modal body's frequency scale (0 cello)
         // Body: resonance centres, widths and gains, baseline and rising tilt.
         std::array<float,4> center{}, width{}, gain{};
         float base{}, tilt{}, tiltHz{1};
@@ -95,6 +99,7 @@ private:
         float slide{}, releasePulse{}, scrape{}, turnMemory{};
         float reversal{1}, reversalTarget{1}, pause{}, pauseTarget{}, slipDecay{};
         float idle{}, adapt{}, lag{};
+        float air{};   // friction noise of the latest sample, ahead of any body
         bool sticking{}, released{}, fresh{true};
         int refresh{}, control{}, activePartials{}, lastCount{};
         void init(std::uint32_t seed, float detuneCents, float p) noexcept;
@@ -121,6 +126,20 @@ private:
         Stereo tick(Stereo x) noexcept;
     };
     std::array<Mode,3> modes_{};
+    // Parallel resonators of the measured body. One input and state per
+    // output channel, the same coefficients, different microphone gains.
+    struct Modal {
+        std::array<float,modalCount> b0{}, a1{}, a2{}, gl{}, gr{};
+        std::array<float,modalCount> z1l{}, z2l{}, z1r{}, z2r{};
+        void design(float sr, float scale, float side) noexcept;
+        void clear() noexcept;
+        Stereo tick(Stereo x) noexcept;
+    };
+    Modal modal_{};
+    float modalBody_{-1}, modalSide_{-1};
+    bool modalIdle_{true};
+    Stereo airLow_{};
+    float airCoeff_{};
     float velocityCoeff_{};
     void updateShared() noexcept;
     std::array<Voice,polyphony> voices_{};
