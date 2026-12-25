@@ -12,7 +12,7 @@ puuttuvat vielä, joten moottoria voi toistaiseksi kuunnella vain renderöimäll
 ### 0.4.0 · Soolosellon vertailuparit
 
 - **Chopin, preludi h-molli op. 28 nro 6** · [Tumma](samples/Jousi-Chopin-Tumma.mp3) ja [Kantava](samples/Jousi-Chopin-Kantava.mp3) (1 min 52 s kumpikin). Sama vasemman käden melodia kahdella rungon painotuksella.
-- **Walton, Passacaglia** · [A – alkuperäinen äänite](samples/Walton-A.mp3) ja [B – Jousi](samples/Walton-B.mp3) (30 s kumpikin). Vertaa jousen tarttumista kieleen ja matalan sellon sointia samassa kohdassa.
+- **Walton, Passacaglia** · [Jousi](samples/Walton-B.mp3) (30 s). Synteesiä ohjaa alkuperäisesityksestä mitattu sävelkorkeus ja voimakkuus. Alkuperäinen äänite ei ole repossa.
 
 ### 0.3.0 · Sointinäytteet
 

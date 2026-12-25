@@ -170,24 +170,24 @@ raskaalla jousella, pitch bend ja pedaali. Testit ajetaan GitHub Actionsissa Lin
 
 ### 0.4.0 · Soolosellon vertailuparit
 
-Kaikki neljä tiedostoa ovat stereo-MP3-tiedostoja (48 kHz, 320 kbit/s). Kuuntele parin samaa kohtaa äänenvoimakkuutta muuttamatta.
+Kaikki kolme tiedostoa ovat stereo-MP3-tiedostoja (48 kHz, 320 kbit/s). Kuuntele Chopin-parin samaa kohtaa äänenvoimakkuutta muuttamatta.
 
 | Tiedosto | Kesto | Sisältö |
 |---|---|---|
 | [Jousi-Chopin-Tumma.mp3](../samples/Jousi-Chopin-Tumma.mp3) | 1 min 52 s | Cello Dark, `focus = 0.04` |
 | [Jousi-Chopin-Kantava.mp3](../samples/Jousi-Chopin-Kantava.mp3) | 1 min 52 s | Cello Carry, `focus = 0.96` |
-| [Walton-A.mp3](../samples/Walton-A.mp3) | 30 s | Ote alkuperäisäänitteestä, taso sovitettu ja päihin tehty lyhyet häivytykset |
-| [Walton-B.mp3](../samples/Walton-B.mp3) | 30 s | Sama ote Jousen soittamana alkuperäisesityksestä mitatun ohjauksen mukaan |
+| [Walton-B.mp3](../samples/Walton-B.mp3) | 30 s | Jousen soittama ote alkuperäisesityksestä mitatun ohjauksen mukaan |
 
 **Chopin.** Frédéric Chopinin h-mollipreludin op. 28 nro 6 vasemman käden osuus, tahdit 1–26
 (Catelin, Pariisi, n. 1839, I vihko, s. 8). Ajoitus on sama molemmissa versioissa.
 Kuuntele erityisesti pitkän äänen jatkuvuutta kohdassa 14–15 s ja matalan rekisterin sointia noin 49 s kohdalla.
 
-**Walton.** William Waltonin *Passacaglia* soolosellolle (1982). A kattaa vertailuäänitteen
-sekunnit 3,25–33,25. B:ssä sävelkorkeuden, voimakkuuden ja sointivärin muutokset ohjaavat
-Jousen synteesiä. Alkuperäistä ääntä ei ole miksattu B:hen. A:ssa kuuluu tilan kaiku,
-B:ssä soolosello on kuivana keskellä. Vertaa matalaa C:tä noin 8,5 s kohdalla ja
-voimakkuuden kasvua noin 13 s kohdalla.
+**Walton.** William Waltonin *Passacaglia* soolosellolle (1982). B vastaa vertailuäänitteen
+sekunteja 3,25–33,25: äänitteen sävelkorkeuden, voimakkuuden ja sointivärin muutokset ohjaavat
+Jousen synteesiä. Alkuperäistä ääntä ei ole miksattu B:hen, ja soolosello on kuivana keskellä.
+Vertailuäänite itse (aiemmin `Walton-A.mp3`) poistettiin reposta 25.12.2026, koska
+vertailuäänitteitä ei commitoida. Vertailua varten se pitää hankkia itse. Kuuntele matalaa C:tä
+noin 8,5 s kohdalla ja voimakkuuden kasvua noin 13 s kohdalla.
 
 ### 0.3.0 · Viisi sointinäytettä
 
