@@ -23,8 +23,9 @@ tästä listasta, vaan vasta kun projektin omistaja antaa luvan. Valmistunut ty�
 7. **Mitatun rungon kuuntelu (0.5.0).** Kysymykset ovat [DEVLOG.md](DEVLOG.md):n 0.5.0-merkinnässä.
    Jos uusi runko on parempi: poistetaanko vanha formanttimalli ja `depth`/`focus`, ja siirretäänkö
    vanhat presetit uudelle rungolle?
-8. **`samples/Walton-A.mp3`.** Tiedosto on 30 sekunnin ote kaupallisesta äänitteestä julkisessa repossa,
-   vastoin repon omaa sääntöä vertailuäänitteistä. Suositus: poistetaan (myös historiasta).
+8. **`samples/Walton-A.mp3` historiassa.** Kaupallisen äänitteen ote on poistettu haaroista
+   (25.12.2026), mutta se on yhä commitissa `a6a3cd1`. Poisto historiasta vaatii haarojen
+   `kehitys/jousi-sidonta` ja `kehitys/jousi-runko` uudelleenkirjoituksen ja pakotetun pushin.
 
 ## Moottorin tunnetut puutteet
 
