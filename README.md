@@ -4,8 +4,92 @@ Kokeellinen, kokonaan synteettinen jousisoitinpadien moottori. Moottori ei käyt
 kappalegeneraattoria. Tavoitteena on läheltä kuullun jousen rouheus, orgaaninen elävyys sekä viulu- ja
 sellomaisten sointien jatkuva välimuoto.
 
-**Versio 0.5.0** (25.12.2026). Itsenäinen C++17-kirjasto ilman riippuvuuksia. VST3 ja erillissovellus
-puuttuvat vielä, joten moottoria voi toistaiseksi kuunnella vain renderöimällä.
+**Versio 0.13.0** (26.12.2026). Itsenäisen C++17-moottorin lisäksi mukana ovat JUCE 8 -erillissovellus ja VST3.
+
+## Windows x64
+
+GitHub Actionsin Build-työn Jousi-Windows-x64-paketti sisältää erillissovelluksen
+ja koko Jousi.vst3-kansion. Paikallinen käännös Visual Studio 2022:n C++-työkaluilla ja CMake 3.22+:lla
+
+```powershell
+cmake -S . -B instrument -A x64 -DJOUSI_INSTRUMENT=ON
+cmake --build instrument --config Release --parallel 3
+```
+
+Tuotteet löytyvät kansiosta `instrument/JousiInstrument_artefacts/Release`.
+CMake käyttää asennettua JUCEa tai hakee version 8.0.6.
+Erillissovelluksessa valitse ääni- ja MIDI-laitteet asetuksista.
+MIDI-painike oppii seuraavan CC-viestin, uusi painallus poistaa sidoksen.
+Lukko suojaa sivun arvonnalta. Vedä lavan pisteitä vaakasuunnassa.
+XY-kenttä ohjaa valittua suodinta. Tarkkuus pienentää osasävelmäärää.
+[Uudet sointisäädöt](docs/moottori.md#soittotavat) · [Mittaukset](docs/mittaukset.md#versio-013)
+
+## Orkesteri ja matriisi
+
+Kokeile Kakofoniaa lisäämällä komentoon `--set cacophony=.75`. Nolla pitää stemmat koossa ja yksi vie hajonnan äärimmilleen.
+
+```sh
+build/jousi_render sali.wav --preset 1 --chords --stage --set ensemble=1 --set orchestra=1 --set leader=.7 --set intonation=.8 --set memory=.5 --set sympathy=.9 --filter 29 --set zX=.48 --route chaos x .32 --route synchrony y .7
+build/jousi_bench --orchestra
+```
+
+[Stemmat, sointisäädöt ja reititys](docs/moottori.md#orkesteri)
+
+## Soittajien ohjaama suodatus
+
+`build/jousi_render liike.wav --preset 1 --notes 48,55,60,64 --stage --hold 20 --tail 6 --surge .86 --set ensemble=1 --filter 24 --set zPressure=1 --set zSpread=1`
+
+Jousikuorma ohjaa X-akselia ja virehajonta Y-akselia. Molempien
+syvyys on −1…1. Käännä liike asettamalla perusarvoksi 1 ja syvyydeksi −1.
+[Modulaatiot](docs/moottori.md#modulaatiot)
+
+## Z-plane
+
+Kaikki 30 mallia ovat Performance-kerroksessa. Listaa ne ja kokeile pitkää sointua.
+
+```sh
+build/jousi_render --filters
+build/jousi_render nauha.wav --preset 1 --notes 48,55,60,64 --hold 20 --tail 6 --stage --set ensemble=1 --set patina=.52 --filter Magneettinauha --sweep 20
+build/jousi_bench --filters
+```
+
+[Ohjaimet ja viive](docs/moottori.md#z-plane) · [Kuormitus](docs/mittaukset.md#z-plane)
+
+## Patina
+
+`build/jousi_render nauha.wav --preset 4 --chords --set patina=.52`
+
+Patina (0–1) vie jouset kohti vanhaa nauhakoskettimistoa. Kokeile ensin
+puoliväliä ja kuuntele sitten täyttä huojuntaa pitkällä soinnulla.
+[Toiminta](docs/moottori.md#patina) · [Vertailu](docs/mittaukset.md#patina)
+
+## Kuusi sointiväriä ja virtuaaliset takarivit
+
+Presetit 13–18 ovat Jäätynyt katedraali, Hylätty avaruusasema, Kuolleiden kuoro,
+Hyönteisparvi, Meri Titanilla ja Epävakaa todellisuus. Kokeile samaa ääntä
+soinnuilla ja [omalla sellofraasilla](tools/fraasi.txt).
+
+```sh
+build/jousi_render soinnut.wav --preset 13 --chords --stage --tail 6
+build/jousi_render melodia.wav --preset 15 --score tools/fraasi.txt --performer --tail 6
+build/jousi_render sointi.wav --preset 4 --chords --set shimmer=0.8 --set rear=0.7
+build/jousi_bench --rows
+```
+
+[Ohjaimet](docs/moottori.md#sointivärit) · [Kuuntelukokeet ja kuormitus](docs/mittaukset.md#sointivärit-ja-takarivit)
+
+## Lava ja vyöry
+
+`--stage` sijoittaa soittajat ryhmittäin stereokuvaan. `--surge 1` lähettää
+jousiston läpi hitaasti liikkuvan aallon. Syvyys on säädettävissä välillä 0–1.
+[Kuuntelukokeet ja kuormitus](docs/mittaukset.md#lava-ja-vyöry).
+
+## Jousisto ja soittaja
+
+Valitse 2–4 neljän soittajan ryhmää säveltä kohti valitsimella `--desks`.
+Yksi ryhmä käyttää presetin alkuperäistä kokoa. Yksiäänisen nuottirivin
+`--performer` tulkitsee jousenvaihdot ja fraasien loput. Katso
+[kuuntelukokeet ja komennot](docs/mittaukset.md#jousisto-ja-soittaja).
 
 ## Kuuntele
 
@@ -57,11 +141,11 @@ Viritys on tehty mittauksilla, ei vielä korvalla. Tarkemmin: [kehityspäiväkir
 ## Moottori lyhyesti
 
 - 12 äänen polyfonia, 1–4 virtuaalista soittajaa jokaiselle äänelle.
-- Sävelkorkeuteen lukittu harmoninen synteesi (enintään 40 osasäveltä), epälineaarinen
+- Sävelkorkeuteen lukittu harmoninen synteesi (40 osasäveltä, mitatulla rungolla enintään 80), epälineaarinen
   jousikontaktin aaltoputki ja kitkakohina.
 - Säätimet: runko (sello–viulu), jousen paine, nopeus ja paikka, rouheus, epävakaus, elämä, vibrato,
   ensemble, leveys, alku, loppu, taso, kitkan ote, jousenvaihto sekä sellon rungon syvyys ja painotus.
-- Kolmetoista presetiä tiedostossa [`include/jousi/Presets.hpp`](include/jousi/Presets.hpp).
+- Yhdeksäntoista presetiä tiedostossa [`include/jousi/Presets.hpp`](include/jousi/Presets.hpp).
 - Ei muistinvarausta, lukkoja eikä I/O:ta `prepare`-kutsun jälkeen. Ei viivettä.
 
 Kaavat, parametrit ja rajat: [docs/moottori.md](docs/moottori.md).
@@ -107,7 +191,7 @@ python tools/make_samples.py build/jousi_render samples
 auto engine = std::make_unique<jousi::Engine>();   // noin 1,6 Mt
 engine->setParameters(jousi::presets[4].parameters);
 engine->prepare(48000.0);                           // 32–96 kHz
-engine->noteOn(60, 0.8f);                           // MIDI 36–96
+engine->noteOn(60, 0.8f);                           // MIDI 28–96
 engine->process(left, right, frames);
 ```
 

@@ -1,8 +1,212 @@
-# Jousi – moottorin mittaukset (0.4.0)
+# Jousi – moottorin mittaukset (0.13.0)
 
 Moottori mitataan samalla työkalulla ja samoilla tunnusluvuilla kuin vertailuäänitteet
 ([reference-analysis.md](reference-analysis.md)). Versioiden 0.2.0 ja 0.3.0 vertailuluvut ovat ajosta 25.12.2026 (Linux, GCC 13,
 Release). Nuottikohtaiset rivit: [engine_metrics.csv](engine_metrics.csv).
+
+## Versio 0.13
+
+26.12.2026, Linux x64, GCC 14 Release. Painovoiman viisi nopeutta
+lasketaan yhteisesti ja pieni askelkulma approksimoidaan.
+Ennen ja jälkeen optimoinnin, 48 kHz, 512 näytettä, 375 puskuria,
+`jousi_bench --orchestra` täysillä asetuksilla ennen uusien efektien lisäystä.
+
+| Soittajia | CPU ennen | CPU jälkeen | Myöhässä ennen → jälkeen |
+|---|---:|---:|---:|
+| 16 | 34,1 % | 23,2 % | 3 → 0 |
+| 32 | 61,8 % | 56,8 % | 3 → 1 |
+| 64 | 114,8 % | 93,1 % | 346 → 63 |
+
+Yksittäisajot vaihtelevat kuormituksen mukaan. Linuxin JUCE-prosessori
+vastasi MIDI-nuottiin (huippu 0,184), palautti arvon 0,35 ja piirsi editorin
+muistiin. CTest 210/210. Äänilaitetta tai fyysistä koskettimistoa ei testattu.
+
+## Orkesteri
+
+25.12.2026, AMD EPYC 9V74, Linux, GCC 14 Release. Aja
+`build/jousi_bench --orchestra`. Neljä säveltä, Patina 52 %, Revontulet,
+48 kHz, 512 näytettä, 375 puskuria per tapaus. CPU on yhden ytimen osuus.
+
+| Soittajia | Vertailu | Kaikki päällä | p99 ms kaikilla | Myöhässä kaikilla |
+|---|---:|---:|---:|---:|
+| 16 | 24,6 % | 28,6 % | 5,99 | 0 |
+| 32 | 36,0 % | 61,2 % | 15,52 | 17 |
+| 64 | 77,7 % | 123,4 % | 28,29 | 347 |
+
+Erillisessä ajossa gravity=0 muiden uusien säätöjen ollessa päällä
+kulutus oli 23,6 / 44,4 / 98,3 %. Mittausympäristön vaihtelu näkyy
+myös vertailuissa. 64 soittajan kokoonpano ylittää usein aikarajan.
+Kuunteluotteissa Muisti erottui erityisesti vaihdossa kahdeksan sekunnin
+kohdalla. Sympatia jäi siinä hienovaraiseksi. Kaikki 19 näytettä tasattiin
+noin −23 LUFS:iin.
+
+## Modulaatiot
+
+25.12.2026, 48 kHz, neljä säveltä ja 16 soittajaa. Kiinteä, paine,
+vire, molemmat ja molemmat käännettynä. Kaksoiskurkun raakahuiput
+olivat 0,852 / 0,783 / 0,973 / 0,759 / 0,755 ja Revontulien
+0,733 / 0,708 / 0,737 / 0,711 / 0,763. Kuuntelutaso noin −23 LUFS.
+Kiinteä X 0,5 ja kiinteä Y 0,5 tai Revontulissa 0,15.
+Perusmittauksen engine_metrics.csv säilyi samana.
+
+## Z-plane
+
+25.12.2026, Linux AMD EPYC 9V74, Release. `build/jousi_bench --filters`,
+48 kHz, yksi säie, 512 näytettä (10,67 ms), neljä säveltä, preset 1, lava.
+Sekunti lämmitystä ja neljä mittausta varten. Uusinta-ajo renderöintien
+päätyttyä. −1 ohittaa suotimen, 23 on Magneettinauha ja 29 Revontulet.
+
+| Soittajia | Malli | Patina | CPU % | p99 ms | Myöhässä |
+|---:|---:|---:|---:|---:|---:|
+| 16 | -1 | 0.00 | 23.8 | 12.089 | 5/375 |
+| 16 | -1 | 0.52 | 20.4 | 4.486 | 0/375 |
+| 16 | 23 | 0.52 | 25.3 | 13.385 | 5/375 |
+| 16 | 29 | 0.52 | 20.7 | 3.413 | 0/375 |
+| 32 | -1 | 0.00 | 41.0 | 7.923 | 3/375 |
+| 32 | -1 | 0.52 | 40.3 | 11.841 | 4/375 |
+| 32 | 23 | 0.52 | 41.8 | 17.732 | 5/375 |
+| 32 | 29 | 0.52 | 43.6 | 9.361 | 2/375 |
+| 64 | -1 | 0.00 | 79.7 | 14.787 | 28/375 |
+| 64 | -1 | 0.52 | 80.8 | 18.083 | 26/375 |
+| 64 | 23 | 0.52 | 77.7 | 15.339 | 20/375 |
+| 64 | 29 | 0.52 | 77.3 | 13.032 | 14/375 |
+
+Ajojen vaihtelu ylittää osan suotimien välisistä eroista. Ensimmäisellä
+ajolla muiden töiden rinnalla 64 soittajaa ja Magneettinauha ylittivät
+aikarajan 145 kertaa. Reaaliaikaan kannattaa kokeilla ensin 16 soittajaa.
+Revontulet samalla 27 s fraasilla kuin J09-09 poikkesi erilliskäsittelystä
+enimmillään 1,50 × 10⁻⁸ ennen MP3-pakkausta.
+
+## Patina
+
+25.12.2026, 48 kHz, preset 4, lava käytössä. FFmpeg ebur128 ennen tasausta.
+
+| Koe | Puhdas | 52 % | 100 % |
+|---|---:|---:|---:|
+| tools/fraasi.txt, soittaja | −24,3 LUFS | −26,0 LUFS | −27,3 LUFS |
+| Neljä sointua | −16,2 LUFS | −18,0 LUFS | −19,3 LUFS |
+
+Sointukoe käytti asetuksia `--chords --stage --tail 6 --set attack=.58 --set release=.9 --set ensemble=1`.
+Nolla-asennon WAV oli tavulleen sama kuin 0.8:n vertailuraita J08-12.
+Kuunteluversiot tasattiin raitakohtaisesti noin −23 LUFS:iin. Lyhyissä
+melodiaotteissa täyden Patinan huojunta erottui selvästi. Puoliväli ja
+Kirjaston Magneettinauha yhdessä kuulostivat pehmeämmiltä.
+Tämän version erillistä Patinan CPU-kustannusta ei mitattu.
+
+## Sointivärit ja takarivit
+
+Linux, AMD EPYC 9V74, GCC 14.2 Release, 48 kHz, yksi säie.
+`build/jousi_bench --rows` lämmittää moottoria sekunnin ja mittaa neljä sekuntia
+pitkää sointua 48, 55, 60, 64. Kaksi ajoa, CPU-aika prosentteina yhden ytimen
+reaaliaikabudjetista ja seinäkellolla mitatut puskurin aikarajan ylitykset.
+Pilviympäristön muu kuorma voi vaikuttaa. Katedraali käyttää omaa rear-arvoaan 0,75.
+
+| Kokoonpano | 128 CPU % | Ylitykset / 1500 | 512 CPU % | Ylitykset / 375 |
+|---|---:|---:|---:|---:|
+| 16 | 16,6 / 18,1 | 4 / 5 | 17,6 / 18,2 | 0 / 0 |
+| 16 ja takarivit | 18,0 / 18,3 | 11 / 11 | 17,6 / 16,9 | 0 / 0 |
+| 32 | 36,1 / 37,3 | 28 / 28 | 37,1 / 36,3 | 4 / 2 |
+| 64 | 73,8 / 74,4 | 105 / 121 | 72,9 / 73,1 | 26 / 18 |
+| Katedraali | 19,8 / 17,5 | 15 / 2 | 17,2 / 16,8 | 1 / 0 |
+
+Kuuntelun 19 sekunnin Silk Tasto -kokeessa kanavakorrelaatio oli 16 soittajalla
+0,756 ja takariveillä 0,586. Monosumman (L+R)/2 teho suhteessa kanavien
+keskitehoon oli −0,57 ja −1,01 dB. Tämä mittaa koko tiedostoa.
+
+Presetit 13–18 samalla melodia- ja sointusyötteellä. Lisää 14:lle, 17:lle ja
+18:lle kumpaankin komentoon `--surge .78`. Säätimien erilliskokeissa
+käytä sointukomentoa presetillä 4 ja yhtä kenttää kerrallaan
+(esimerkiksi `--set shimmer=1`). Rivitestissä vaihda desks arvoksi 1, 2 ja 4.
+Lisää yhden ryhmän takarivikokeeseen `--set rear=1`.
+
+```sh
+build/jousi_render soinnut.wav --preset 13 --chords --stage --tail 6 --set attack=.58 --set release=.9 --set ensemble=1
+build/jousi_render melodia.wav --preset 13 --score tools/fraasi.txt --performer --tail 6 --stage --set attack=.105 --set release=.39
+build/jousi_render rivit.wav --preset 1 --stage --set ensemble=1 --notes 48,55,60,64 --hold 13 --tail 6 --set attack=2.6 --set release=4 --desks 1
+```
+
+Äänet tasattiin FFmpeg ebur128 -mittauksen mukaan vakiovahvistuksella
+noin −23 LUFS:iin. Viimeiset 150 ms häivytettiin ennen 320 kbit/s MP3-pakkausta.
+
+## Lava ja vyöry
+
+Viisi 27 sekunnin koetta. Pito 21 s ja häntä 6 s. Neljä ensimmäistä
+käyttävät samaa sointua ja siementä. Sellot soittavat alempaa mollisointua.
+Koko tiedoston kanavakorrelaatio sekä vasemman ja oikean kanavan
+tehosuhde puolen sekunnin ikkunoissa välillä 4–21 s. Positiivinen
+arvo tarkoittaa vasenta painotusta. Tasot ennen MP3-kuuntelun tasausta
+(−22 LUFS, FFmpeg ebur128, kiinteä vahvistus).
+
+| Koe | LUFS | L/R-korrelaatio | L/R-tasoero dB |
+|---|---:|---:|---:|
+| Alkuperäinen 64 | −20,9 | 0,691 | −1,44 … 1,34 |
+| Lava 64 | −21,0 | 0,752 | −2,06 … 1,00 |
+| Vyöry 64 | −20,3 | 0,763 | −6,07 … 5,03 |
+| Vyöry 32 | −16,5 | 0,760 | −5,23 … 5,43 |
+| Sellovyöry 64 | −21,2 | 0,619 | −7,49 … 6,25 |
+
+```sh
+build/jousi_render J07-0.wav --preset "Silk Tasto" --set ensemble=1 --set attack=2.6 --set release=4 --notes 48,55,60,64 --hold 21 --tail 6 --desks 4
+build/jousi_render J07-1.wav --preset "Silk Tasto" --set ensemble=1 --set attack=2.6 --set release=4 --notes 48,55,60,64 --hold 21 --tail 6 --desks 4 --stage
+build/jousi_render J07-2.wav --preset "Silk Tasto" --set ensemble=1 --set attack=2.6 --set release=4 --notes 48,55,60,64 --hold 21 --tail 6 --desks 4 --stage --surge 1
+build/jousi_render J07-3.wav --preset "Silk Tasto" --set ensemble=1 --set attack=2.6 --set release=4 --notes 48,55,60,64 --hold 21 --tail 6 --desks 2 --stage --surge 1
+build/jousi_render J07-4.wav --preset "Cello Section" --notes 36,43,48,51 --desks 4 --hold 21 --tail 6 --set attack=3.1 --set release=4 --stage --surge 1
+```
+
+### Prosessoriaika
+
+Aja Release-koonnin jälkeen `build/jousi_bench`. Tässä kaksi ajoa
+Linux-pilviympäristössä (AMD EPYC 9V74, GCC 14.2, -O3, 48 kHz).
+Kukin koe lämmittää moottoria sekunnin ajan ja käsittelee neljä sekuntia
+ääntä yhdellä säikeellä. Soolossa yksi nuotti, muissa neljä (48, 55, 60, 64).
+Myös sellokuorman testi käyttää tätä samaa sointua. CPU on prosessin
+käyttämä aika suhteessa tuotetun äänen kestoon. 100 % vastaa yhtä ydintä.
+Myöhästymiset lasketaan seinäkellosta. Rajat ovat 2,67 ja 10,67 ms.
+Ajastus ja ympäristön muu kuorma vaikuttavat tuloksiin. Tämä on synteesin
+erillistesti ilman ääniajuria tai isäntäohjelmaa.
+
+| Kokoonpano | Puskuri | CPU % 1 / 2 | p99 ms 1 / 2 | Ylitykset 1 / 2 | Puskureita per ajo |
+|---|---:|---:|---:|---:|---:|
+| Soolosello | 128 | 3.0 / 3.9 | 0.842 / 1.147 | 1 / 3 | 1500 |
+| Lava 16 | 128 | 19.7 / 19.1 | 2.093 / 2.187 | 9 / 8 | 1500 |
+| Vyöry 32 | 128 | 41.6 / 54.7 | 5.386 / 8.219 | 65 / 133 | 1500 |
+| Alkuperäinen 64 | 128 | 72.2 / 73.8 | 5.256 / 5.313 | 122 / 126 | 1500 |
+| Lava 64 | 128 | 68.5 / 68.9 | 4.144 / 4.642 | 70 / 115 | 1500 |
+| Vyöry 64 | 128 | 64.8 / 74.2 | 3.750 / 5.751 | 46 / 148 | 1500 |
+| Sellovyöry 64 | 128 | 95.3 / 93.5 | 5.755 / 6.258 | 342 / 278 | 1500 |
+| Soolosello | 512 | 2.2 / 2.6 | 0.575 / 1.487 | 0 / 0 | 375 |
+| Lava 16 | 512 | 15.5 / 16.7 | 3.545 / 5.253 | 0 / 1 | 375 |
+| Vyöry 32 | 512 | 37.0 / 34.8 | 8.964 / 8.046 | 1 / 1 | 375 |
+| Alkuperäinen 64 | 512 | 75.7 / 73.3 | 15.172 / 19.052 | 32 / 34 | 375 |
+| Lava 64 | 512 | 75.9 / 66.7 | 15.445 / 13.046 | 33 / 14 | 375 |
+| Vyöry 64 | 512 | 110.5 / 66.1 | 28.865 / 11.429 | 191 / 7 | 375 |
+| Sellovyöry 64 | 512 | 115.8 / 90.8 | 29.386 / 16.130 | 200 / 76 | 375 |
+
+## Jousisto ja soittaja
+
+0.6.0, Linux, GCC 14.2, 48 kHz. Koko stereotiedoston FFmpeg ebur128
+ja NumPyn kanavakorrelaatio ennen kuuntelutason tasausta.
+
+| Koe | LUFS | Huippu | L/R |
+|---|---:|---:|---:|
+| Silkkipadi 16 | −15,1 | 0,613 | 0,754 |
+| Silkkipadi 64 | −21,1 | 0,304 | 0,690 |
+| Sellot 64 | −21,2 | 0,324 | 0,619 |
+| Suora | −24,4 | 0,211 | 0,947 |
+| Soittaja | −24,4 | 0,228 | 0,948 |
+
+Koekuuntelussa jokaisen raidan tavoite oli −22 LUFS vakiovahvistuksella.
+Perusmoottorin mittaus ajettiin myös komennolla
+`python tools/measure_engine.py build/jousi_render`. Sellon mf-painopiste
+oli 618 Hz ja viulun 801 Hz.
+
+```sh
+build/jousi_render J06-0.wav --preset "Silk Tasto" --set ensemble=1 --set attack=2.6 --set release=4 --notes 48,55,60,64 --hold 13 --tail 6
+build/jousi_render J06-1.wav --preset "Silk Tasto" --set ensemble=1 --set attack=2.6 --set release=4 --notes 48,55,60,64 --hold 13 --tail 6 --desks 4
+build/jousi_render J06-2.wav --preset "Cello Section" --notes 36,43,48,51 --desks 4 --hold 13 --tail 6 --set attack=3.1 --set release=4
+build/jousi_render J06-3.wav --preset "Cello Solo" --score tools/fraasi.txt
+build/jousi_render J06-4.wav --preset "Cello Solo" --score tools/fraasi.txt --performer
+```
 
 ## Mitattu runko (0.5.0)
 
@@ -193,7 +397,7 @@ Versiossa 0.2.0 `grain` ei käytännössä lisännyt kohinaa. Kuultu rouheus tul
 
 ## 5. Aaltoputken kontakti
 
-Pelkkä aaltoputken aalto, `grain` 0,95, MIDI 36–96. Vire suhteessa nuottiin ja se, soiko kerros.
+Pelkkä aaltoputken aalto, `grain` 0,95, MIDI 28–96. Vire suhteessa nuottiin ja se, soiko kerros.
 
 | Asetus | 0.2.0 | 0.3.0 |
 |---|---|---|
@@ -258,3 +462,9 @@ Jokainen näyte on tasattu −21 dBFS RMS -tasoon.
 | `jousi-dynamiikka.mp3` | Rosin Close, G3 voimakkuuksilla 0,2 / 0,6 / 1,0 |
 | `jousi-hartsi.mp3` | Rosin Contact D3, sitten Fraying Contact D4 |
 | `jousi-lasi.mp3` | Glass Bridge, G4-D5 |
+
+### Kakofonia 0.12.0
+
+Neljä stemmaa, leader 0,7 ja ensemble 1. Viisi ottoa 25 prosenttiyksikön
+välein. Huiput ennen tasausta 0,633 / 0,643 / 0,593 / 0,619 / 0,671.
+Yllä oleva kuormituskoe tehtiin ennen Kakofonian lisäystä.

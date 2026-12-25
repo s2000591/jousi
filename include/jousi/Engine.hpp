@@ -24,6 +24,19 @@ struct Parameters {
     float depth = 0.f;       // additional low body response, fades towards violin
     float focus = .5f;      // balance of the lower and upper body modes
     float resonance = 0.f;  // measured modal cello body after the voices; 0 keeps the formant model
+    float glass{}, throat{}, shimmer{}, scatter{}, floatiness{}, swarm{};
+    float rear{}; // shared virtual back rows in Performance
+    float patina{}; // tape wear, 0 = bypass
+    float zX{}, zY{}, zMix{1}, zRes{.48f}, zDrive{}, zHz{1000};
+    float intonation{}, leader{}, fatigue{}, independence{};
+    float gravity{}, memory{}, timeSlip{}, sympathy{}, decayNoise{}, freeze{}, orchestra{};
+    float cacophony{};
+    float pizzicato{}, tremolo{}, spiccato{}, mute{}, hairs{}, slide{};
+    float mic{.5f}, distance{}, bass{}, viola{};
+    float sleepwalk{}, contagion{}, ghosts{}, aging{}, horror{}, hysteria{};
+    float quality{1};
+    std::array<float,4> seats{.68f,.227f,-.227f,-.68f};
+    float zPressure{}, zSpread{}; // signed routing depths
 };
 struct Stereo { float left{}, right{}; };
 
@@ -33,9 +46,11 @@ class Engine {
 public:
     static constexpr std::size_t polyphony = 12;
     static constexpr int playersPerVoice = 4;
-    static constexpr int minNote = 36, maxNote = 96;
+    static constexpr int minNote = 28, maxNote = 96;
     void prepare(double sampleRate, std::uint32_t seed = 0x74617275u) noexcept;
     void reset() noexcept;
+    // Configure the layout before note-on. Zero desks restores the original panorama.
+    void setStage(int desk, int desks) noexcept;
     void setParameters(Parameters p) noexcept;
     void noteOn(int midi, float velocity) noexcept;
     // Transfer the most recent depressed key without restarting its stroke.
@@ -57,6 +72,8 @@ public:
     float limiterGain() const noexcept { return limGain_; }
 
 private:
+    friend class Performance;
+    int desk_{}, desks_{};
     static constexpr int partials = 80;        // with the modal body; the formant model keeps 40
     static constexpr int legacyPartials = 40;
     static constexpr int modalCount = 135;
@@ -70,6 +87,8 @@ private:
     // quantities that follow the smoothed parameters at control rate.
     struct Shared {
         float sr{48000};
+        const std::array<float,16>* common{};
+        float bloom{}, freeBow{}, driftPhase{};
         float cMotion{}, cTurn{}, cDrift{}, cContact{}, cRos{}, cSlip{};
         float cNoiseLow{}, cNoiseHigh{}, cScrape{}, cWaveDC{};
         float bend{1};
@@ -87,6 +106,12 @@ private:
         void clear() noexcept;
     };
     struct Player {
+        float hairPulse{}, infection{}, unrest{}, neighborVib{}, neighborPitch{};
+        float wander{}, wrongNote{};
+        int chair{};
+        float fatigueLoad{}, clockScale{1}, follow{}, tuning{}, leaderPhase{};
+        float bowLoad{}, offsetCents{};
+        float wear{}, onset{}, wow{}, tapeLow{}, tapeAir{}, tapeCoeff{};
         Delay bridge, nut;
         std::array<float,partials> weights{}, delta{}, quadrature{}, quadDelta{};
         bool rotate{}, shiftingPhase{};
@@ -119,6 +144,10 @@ private:
         bool held{}, sustained{};
         std::uint64_t age{};
         Stereo last{};
+        std::array<float,16> common{};
+        float time{}, releaseTime{}, accent{};
+        float remembered{}, stumble{}, recall{}, correction{}, correctionGoal{}, seat{}, seatGoal{};
+        bool damped{};
     };
     struct Mode {
         float a1{}, a2{}, b0{};
@@ -141,6 +170,21 @@ private:
     Stereo airLow_{};
     float airCoeff_{};
     float velocityCoeff_{};
+    struct StringMode {
+        float sine{}, cosine{}, real{}, imag{}, coupling{};
+        bool open{};
+    };
+    std::array<StringMode,16> strings_{};
+    float loss_{};
+    Stereo micLow_{};
+    std::array<Stereo,32768> room_{};
+    unsigned roomIndex_{}, roomTail_{};
+    int gestureTimer_{};
+    float sceneTime_{}, lastPitch_{};
+    void spreadGestures() noexcept;
+    bool stringsActive_{};
+    bool harmonyDirty_{};
+    void updateHarmony() noexcept;
     void updateShared() noexcept;
     std::array<Voice,polyphony> voices_{};
     Parameters targets_{}, current_{};

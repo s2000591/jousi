@@ -2,6 +2,77 @@
 
 Uusin merkintä on ensin. Tässä eritellään koodin muutokset, mittaukset ja kuuntelutulkinnat. Versiosta 0.3.0 alkaen kuuntelunäytteet ovat kansiossa `samples/`; sitä vanhemmat olivat erillisessä kuuntelupaketissa.
 
+## 26.12.2026 · 0.13.0 – soitettava Jousi
+
+Painovoiman optimointi, kontrabasson ja alttoviulun taajuusvärit,
+soittotavat, kuusi kokeilua sekä JUCE-standalone ja VST3. 21 uutta
+kuunteluraitaa. Moottorin mittaus ja CTest läpäisty. Windows-laitteiston
+kuuntelu ja 64 soittajan kuormitus jäävät jatkotyöksi.
+
+## 25.12.2026 · 0.12.0 – orkesteri ja 9 × 6 -matriisi
+
+Stemmajako, ryhmän ajoitus ja intonaatio sekä kuusi kokeellista
+sointisäädintä. Yhteinen kielimalli mahdollistaa portaattoman siirtymisen
+ryhmästä toiseen. Koekuuntelussa 19 versiota ja viisi Kakofonia-otosta. CTest 195/195 ja
+measure_engine.py läpäisty. [Kuormitus](mittaukset.md#orkesteri).
+Erilliset mitatut kontrabasson ja alttoviulun koppamallit ovat avoin jatkotyö.
+
+## 25.12.2026 · 0.11.0 – soittajien ohjaamat X ja Y
+
+Lisättiin jousikuorman ja virehajonnan kaksisuuntaiset syvyyssäädöt.
+Kymmenen vertailua kahdella suotimella. GCC 14 Release, testiohjelma
+suoraan ajettuna 182/182 ja measure_engine.py läpäisty.
+[Ohjausten toiminta](moottori.md#modulaatiot).
+
+## 25.12.2026 · 0.10.0 – Z-plane
+
+Kaikki 30 mallia yhteiseen stereolähtöön, jotta kuorma ei kertautuisi
+soittajaryhmien mukana. Renderöijä tukee mallinimeä, numeroa ja XY-liikettä.
+CTest 178/178 ja measure_engine.py ajettu. [Kuormitus](mittaukset.md#z-plane)
+osoittaa 64 soittajan aikarajaongelman. Koekuuntelussa neljä pitkää
+sointua. Mallin vaihto vaatii uuden valmistelun.
+
+## 25.12.2026 · 0.9.0 – Patina
+
+Omistajan hyväksymä nauhasointi sai yhden säätimen. Kosketinkohtainen
+aluke ja soittajakohtainen huojunta erottavat sen koko summan suodatuksesta.
+CTest 146/146, measure_engine.py ajettu. Koekuunteluun tehtiin yhteensä
+22 melodia- ja sointuraitaa, mukana Kirjaston seitsemän uutta XY-mallia.
+[Vertailu](mittaukset.md#patina). Käyttöliittymä ja suotimien mahdollinen
+integrointi instrumenttiin jäävät avoimiksi.
+
+## 25.12.2026 · 0.8.0 – kuusi sointiväriä ja takarivit
+
+Omistaja hyväksyi kaikki kuusi sointikokeilua ja kevyen takarivin.
+Sointivärit toimivat soittajakohtaisesti ja takarivit yhteisessä stereosummassa.
+Kuunteluun tehtiin 23 raitaa, joista 12 vertailee kuutta presetiä
+melodialla ja soinnuilla. Katedraalin sointu kuulosti otteessa urkumaiselta,
+Kuolleiden kuorossa sellon vokaaliväri erottui. Selainmikseri ristihäivyttää
+yksittäisiä renderöintejä. Preseteissä kaikki ohjaimet vaikuttavat synteesissä.
+
+CTest läpäisi 145 tarkistusta. Ajettiin myös measure_engine.py ja takarivikoe.
+[Ajot ja tulokset](mittaukset.md#sointivärit-ja-takarivit). Auki ovat
+yksittäisen yläsävelen erillinen jälkisointi ja takarivien monoyhteensopivuus
+käyttäjän kuuntelussa.
+
+## 25.12.2026 · 0.7.0 – lava ja vyöry
+
+Omistaja pyysi kokeilua realismin ulkopuolella, soittajille omia paikkoja
+ja kuormitusmittausta. Toteutin kiinteät sektorit ja niiden läpi kulkevan
+jousiliikkeen erillisinä valintoina. Näin stereopaikkoja voi kuunnella
+ilman liikettä. [Vertailut ja kuormitus](mittaukset.md#lava-ja-vyöry).
+Suuren jousiston optimointi ja mittaus työaseman omassa isännässä ovat auki.
+
+## 25.12.2026 · 0.6.0 – jousisto ja soittaja
+
+Omistajan pyytämät massiiviset padit ja tulkitseva soittaja toteutettiin
+Performance-luokassa. Ryhmien itsenäiset vedot tuovat vaihtelua pitkään
+sointuun. Fraasin ajoitus säilyy, jotta saman nuottirivin voi vertailla.
+Ensikuuntelussa tulkintaero jäi pieneksi. Toisessa kokeessa kvintti vaihtaa
+vetoa ja suunta ohjaa kontaktia. [Toisto ja mittaukset](mittaukset.md#jousisto-ja-soittaja).
+CTest läpäisi 126 tarkistusta. Suurimman kokoonpanon reaaliaikakuorma,
+soittajan säätövara ja kuuntelupalaute ovat avoinna.
+
 ## 25.12.2026 · 0.5.0 – mitattu sellon runko
 
 [Moottori](moottori.md#mitattu-runko-resonance) · [Mittaukset](mittaukset.md#mitattu-runko-050)

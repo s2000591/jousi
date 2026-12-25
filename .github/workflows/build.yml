@@ -21,3 +21,17 @@ jobs:
         run: cmake --build build --config Release --parallel 3
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure
+  windows-instrument:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B instrument -A x64 -DJOUSI_INSTRUMENT=ON -DBUILD_TESTING=OFF -DJOUSI_BUILD_TOOLS=OFF
+      - run: cmake --build instrument --config Release --parallel 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Jousi-Windows-x64
+          if-no-files-found: error
+          path: |
+            instrument/JousiInstrument_artefacts/Release/Standalone/Jousi.exe
+            instrument/JousiInstrument_artefacts/Release/VST3/Jousi.vst3

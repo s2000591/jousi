@@ -1,4 +1,5 @@
 #include "jousi/Engine.hpp"
+#include "jousi/Performance.hpp"
 #include "jousi/Presets.hpp"
 #include <algorithm>
 #include <cmath>
@@ -449,6 +450,208 @@ int main() {
         for(int sr:{32000,44100,96000}) {
             auto s=probe(presets[11].parameters,36,sr),h=probe(presets[11].parameters,84,sr);
             check(std::isfinite(s.rms)&&s.rms>.002&&s.peak<.95&&h.rms>.002&&h.peak<.95&&std::abs(1200*std::log2(h.pitch/1046.502))<25,"modal body at other sample rates");
+        }
+    }
+    {
+        Performance section;
+        const auto solo = presets[11].parameters;
+        section.prepare(48000, 123, solo, 0, 4, true);
+        check(!section.legato(-1, 50, .5f), "no gesture before the first note");
+        section.noteOn(48, .5f);
+        double energy = 0;
+        for (int i = 0; i < 16000; ++i) {
+            if (i == 6000) section.noteOn(50, .55f);
+            if (i == 7000) section.noteOff(48);
+            if (i == 8000) check(section.legato(50, 62, .9f), "large leap after overlapping keys");
+            const auto frame = section.tick();
+            energy += frame.left*frame.left + frame.right*frame.right;
+        }
+        check(std::isfinite(energy) && energy > .001, "layered performer sounds");
+        section.allNotesOff();
+        check(!section.legato(62, 60, .6f), "all notes off clears performer");
+        section.prepare(48000, 123, solo, 0);
+        auto reference = std::make_unique<Engine>();
+        reference->setParameters(solo);
+        reference->prepare(48000, 123);
+        section.noteOn(48, .6f);
+        reference->noteOn(48, .6f);
+        bool identical = true;
+        for (int i = 0; i < 8192; ++i) {
+            const auto a = section.tick(), b = reference->tick();
+            identical &= a.left == b.left && a.right == b.right;
+        }
+        check(identical, "default performance preserves Engine output");
+    }
+    {
+        Performance pad;
+        auto silk = presets[1].parameters;
+        silk.attack = .02f;
+        auto render = [&](bool stage, float surge, int block) {
+            pad.prepare(48000, 123, silk, 0, 2, false, stage, surge);
+            for (int key : {48, 55, 60, 64}) pad.noteOn(key, .8f);
+            std::vector<float> audio(32768);
+            for (int i=0; i<16384; i+=block)
+                pad.process(audio.data()+i, audio.data()+16384+i, block);
+            return audio;
+        };
+        const auto seated = render(true, 0, 128);
+        const auto wave = render(true, 1, 128);
+        check(seated != render(false, 0, 128), "stage changes the stereo distribution");
+        check(wave != seated && wave == render(true, 1, 512), "surge is independent of buffer size");
+        check(std::all_of(wave.begin(),wave.end(),[](float x){return std::isfinite(x) && std::abs(x)<1;}),
+              "finite surge output");
+    }
+    {
+        Performance pad;
+        auto render = [&](Parameters p, bool fifth) {
+            p.attack=.03f;
+            pad.prepare(48000, 123, p, 0, 1, false, true);
+            pad.noteOn(48,.8f);
+            if (fifth) pad.noteOn(55,.8f);
+            std::vector<float> audio(24000);
+            pad.process(audio.data(),nullptr,12000);
+            pad.setSustain(true);
+            pad.noteOff(55);
+            pad.process(audio.data()+12000,nullptr,6000);
+            pad.setSustain(false);
+            pad.process(audio.data()+18000,nullptr,6000);
+            return audio;
+        };
+        Parameters dry=presets[4].parameters;
+        auto reference=render(dry,true);
+        for (auto field : {&Parameters::glass,&Parameters::throat,&Parameters::shimmer,
+                           &Parameters::scatter,&Parameters::floatiness,&Parameters::swarm,&Parameters::rear,&Parameters::patina}) {
+            auto wet=dry;
+            wet.*field=1;
+            const auto audio=render(wet,true);
+            check(audio!=reference && std::all_of(audio.begin(),audio.end(),[](float x){
+                return std::isfinite(x) && std::abs(x)<1;
+            }),"individual color changes a fifth and stays bounded");
+        }
+        auto shimmer=dry;
+        shimmer.shimmer=1;
+        check(render(shimmer,false)==render(dry,false),"shimmer leaves an isolated note alone");
+        BackRows rows;
+        for (float rate : {32000.f,96000.f}) {
+            rows.prepare(rate,1);
+            rows.tick({1,1});
+            float tail=0;
+            for (int i=0;i<rate;++i) {
+                auto frame=rows.tick({});
+                if(i>rate*.2f) tail=std::max(tail,std::abs(frame.left));
+            }
+            check(tail<1.e-6f,"back rows decay to silence");
+        }
+    }
+    {
+        Performance dry, filtered;
+        Parameters p;
+        p.zMix=0;
+        p.attack=.01f;
+        dry.prepare(48000,123,p,0);
+        filtered.prepare(48000,123,p,0,1,false,false,0,29);
+        check(dry.latency()==0 && filtered.latency()==31,"filter latency");
+        dry.noteOn(55,.8f);
+        filtered.noteOn(55,.8f);
+        for (int i=0;i<filtered.latency();++i) filtered.tick();
+        bool aligned=true;
+        for (int i=0;i<4096;++i) {
+            const auto a=dry.tick(), b=filtered.tick();
+            aligned &= a.left==b.left && a.right==b.right;
+        }
+        check(aligned,"dry path matches after delay");
+        p.zMix=1;
+        for (int m=0;m<Performance::modelCount();++m) {
+            filtered.prepare(32000,123,p,0,1,false,false,0,m,.12f);
+            filtered.noteOn(55,.8f);
+            bool valid=true;
+            float peak=0;
+            for (int i=0;i<4096;++i) {
+                const auto a=filtered.tick();
+                valid &= std::abs(a.left)<=1 && std::abs(a.right)<=1;
+                peak=std::max(peak,std::abs(a.left));
+            }
+            check(valid && peak>0,"filtered sweep finite and audible");
+        }
+    }
+    {
+        auto renderMod = [](float ensemble, float pressure, float spread) {
+            Parameters p;
+            p.attack=.01f;
+            p.ensemble=ensemble;
+            p.zPressure=pressure;
+            p.zSpread=spread;
+            p.zX=p.zY=.5f;
+            Performance section;
+            section.prepare(48000,123,p,0,1,false,true,0,24);
+            section.noteOn(55,.8f);
+            section.noteOn(67,.8f);
+            std::vector<float> audio(8192);
+            section.process(audio.data(),nullptr,audio.size());
+            return audio;
+        };
+        auto dry=renderMod(1,0,0);
+        check(renderMod(1,.5f,0)!=dry,"bow pressure moves X");
+        check(renderMod(1,0,.5f)!=dry,"player offsets move Y");
+        check(renderMod(1,-.5f,0)!=renderMod(1,.5f,0),"signed pressure");
+        check(renderMod(1,0,-.5f)!=renderMod(1,0,.5f),"signed spread");
+    }
+    {
+        auto renderSection=[](Parameters p,int cc) {
+            Performance play;
+            play.prepare(48000,91,p,0,1,false,true,0,24);
+            play.route(Performance::Wheel,Performance::X,.8f);
+            play.midiCC(1,cc);
+            for (int key:{48,55,60,64}) play.noteOn(key,.8f);
+            std::vector<float> out(14000);
+            play.process(out.data(),nullptr,8000);
+            play.allNotesOff();
+            play.noteOn(62,.7f);
+            play.process(out.data()+8000,nullptr,6000);
+            return out;
+        };
+        Parameters p;
+        p.ensemble=1;
+        p.attack=.06f;
+        const auto dry=renderSection(p,0);
+        check(renderSection(p,127)!=dry,"CC1 controls filter");
+        for (auto field : {&Parameters::cacophony,&Parameters::orchestra,&Parameters::intonation,&Parameters::leader,
+             &Parameters::independence,&Parameters::fatigue,&Parameters::memory,&Parameters::sympathy,
+             &Parameters::gravity,&Parameters::freeze,&Parameters::timeSlip,&Parameters::decayNoise}) {
+            auto wet=p;
+            wet.*field=1;
+            const auto audio=renderSection(wet,0);
+            check(audio!=dry && std::all_of(audio.begin(),audio.end(),[](float x){
+                return std::abs(x)<=1;
+            }),"orchestra control changes output within range");
+        }
+    }
+    {
+        auto instrument=[](Parameters p) {
+            Performance play;
+            p.attack=.03f;
+            p.ensemble=1;
+            play.prepare(48000,91,p,0,1,false,true);
+            play.noteOn(28,.7f);
+            play.noteOn(55,.8f);
+            std::vector<float> audio(24000);
+            play.process(audio.data(),nullptr,12000);
+            play.legato(55,59,.8f);
+            play.process(audio.data()+12000,nullptr,12000);
+            return audio;
+        };
+        Parameters p;
+        const auto dry=instrument(p);
+        for(auto f:{&Parameters::pizzicato,&Parameters::tremolo,&Parameters::spiccato,
+                    &Parameters::mute,&Parameters::hairs,&Parameters::slide,&Parameters::mic,
+                    &Parameters::distance,&Parameters::bass,&Parameters::viola,&Parameters::ghosts,
+                    &Parameters::aging,&Parameters::horror,&Parameters::hysteria,&Parameters::contagion}) {
+            Parameters wet=p;
+            wet.*f=1;
+            const auto audio=instrument(wet);
+            check(audio!=dry && std::all_of(audio.begin(),audio.end(),[](float x){
+                return std::abs(x)<=1;
+            }),"new control changes tone safely");
         }
     }
     std::cout<<checks-failures<<"/"<<checks<<" checks passed\n";
