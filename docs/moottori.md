@@ -1,4 +1,4 @@
-# Jousi – moottorin nykytila (0.5.0)
+# Jousi – moottorin nykytila (0.6.0)
 
 Tämä tiedosto kuvaa, miten moottori toimii **nyt**. Kun koodi muuttuu, tämä päivitetään samassa
 muutoksessa. Miksi asiat päätyivät näin, lukee [kehityspäiväkirjassa](DEVLOG.md). Mittaukset ovat
@@ -6,6 +6,28 @@ tiedostossa [mittaukset.md](mittaukset.md).
 
 Koodi: [`include/jousi/Engine.hpp`](../include/jousi/Engine.hpp), [`src/Engine.cpp`](../src/Engine.cpp),
 presetit [`include/jousi/Presets.hpp`](../include/jousi/Presets.hpp).
+
+## Jousisto ja soittaja
+
+[Performance](../include/jousi/Performance.hpp) varaa muistinsa prepare-kutsussa.
+Kutsu sitä ennen soittoa. Käytä yhdestä äänisäikeestä. Ryhmiä on 1–4, kullakin
+oma Engine ja siemen. Yhden ryhmän oletus säilyttää presetin. Usealla ryhmällä
+ensemble on 1 ja paikka määrää rungon, kontaktikohdan, nopeuden, vibraton,
+nousun, vapautuksen ja vireen erot (enintään ±4,7 senttiä). Stereosumma
+jaetaan ryhmämäärällä. Neljän sävelen soinnussa neljä ryhmää tuottaa
+4 × 4 × 4 soitinta. Jokainen ryhmä käsittelee samat sävelet.
+
+Soittaja on yksiääninen. Viimeinen painallus siirtää vedon uuteen säveleen.
+Vanhemman koskettimen vapautus ei katkaise sitä. Uusinta, vähintään kvintin
+hyppy tai yli 0,22:n voimakkuuslisä aloittaa uuden vedon. dynamics päivittää
+voimakkuutta kesken vedon. Alle 550 ms:n välein sidotuissa sävelissä vibrato
+pienenee. Suunta muuttaa jousen nopeutta ja kontaktikohtaa. Paineen aluke
+väistyy ja vibrato kasvaa vedon aikana.
+
+Nuottitiedostoa soittava isäntä voi kutsua anticipate-metodia joka näytteellä
+ja antaa sekunnit seuraavaan säveleen sekä MIDI-numeron (−1 tauolle).
+Kevennys alkaa 140 ms ennen vaihtoa tai 320 ms ennen taukoa. Suora
+kosketinsoitto toimii ilman ennakkotietoa. Ohjaus päivittyy 128 näytteen välein.
 
 ## Signaalin kulku
 

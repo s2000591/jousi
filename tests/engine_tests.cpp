@@ -1,4 +1,5 @@
 #include "jousi/Engine.hpp"
+#include "jousi/Performance.hpp"
 #include "jousi/Presets.hpp"
 #include <algorithm>
 #include <cmath>
@@ -450,6 +451,36 @@ int main() {
             auto s=probe(presets[11].parameters,36,sr),h=probe(presets[11].parameters,84,sr);
             check(std::isfinite(s.rms)&&s.rms>.002&&s.peak<.95&&h.rms>.002&&h.peak<.95&&std::abs(1200*std::log2(h.pitch/1046.502))<25,"modal body at other sample rates");
         }
+    }
+    {
+        Performance section;
+        const auto solo = presets[11].parameters;
+        section.prepare(48000, 123, solo, 0, 4, true);
+        check(!section.legato(-1, 50, .5f), "no gesture before the first note");
+        section.noteOn(48, .5f);
+        double energy = 0;
+        for (int i = 0; i < 16000; ++i) {
+            if (i == 6000) section.noteOn(50, .55f);
+            if (i == 7000) section.noteOff(48);
+            if (i == 8000) check(section.legato(50, 62, .9f), "large leap after overlapping keys");
+            const auto frame = section.tick();
+            energy += frame.left*frame.left + frame.right*frame.right;
+        }
+        check(std::isfinite(energy) && energy > .001, "layered performer sounds");
+        section.allNotesOff();
+        check(!section.legato(62, 60, .6f), "all notes off clears performer");
+        section.prepare(48000, 123, solo, 0);
+        auto reference = std::make_unique<Engine>();
+        reference->setParameters(solo);
+        reference->prepare(48000, 123);
+        section.noteOn(48, .6f);
+        reference->noteOn(48, .6f);
+        bool identical = true;
+        for (int i = 0; i < 8192; ++i) {
+            const auto a = section.tick(), b = reference->tick();
+            identical &= a.left == b.left && a.right == b.right;
+        }
+        check(identical, "default performance preserves Engine output");
     }
     std::cout<<checks-failures<<"/"<<checks<<" checks passed\n";
     return failures?EXIT_FAILURE:EXIT_SUCCESS;

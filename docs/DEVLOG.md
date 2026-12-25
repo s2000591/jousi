@@ -2,6 +2,16 @@
 
 Uusin merkintä on ensin. Tässä eritellään koodin muutokset, mittaukset ja kuuntelutulkinnat. Versiosta 0.3.0 alkaen kuuntelunäytteet ovat kansiossa `samples/`; sitä vanhemmat olivat erillisessä kuuntelupaketissa.
 
+## 25.12.2026 · 0.6.0 – jousisto ja soittaja
+
+Omistajan pyytämät massiiviset padit ja tulkitseva soittaja toteutettiin
+Performance-luokassa. Ryhmien itsenäiset vedot tuovat vaihtelua pitkään
+sointuun. Fraasin ajoitus säilyy, jotta saman nuottirivin voi vertailla.
+Ensikuuntelussa tulkintaero jäi pieneksi. Toisessa kokeessa kvintti vaihtaa
+vetoa ja suunta ohjaa kontaktia. [Toisto ja mittaukset](mittaukset.md#jousisto-ja-soittaja).
+CTest läpäisi 126 tarkistusta. Suurimman kokoonpanon reaaliaikakuorma,
+soittajan säätövara ja kuuntelupalaute ovat avoinna.
+
 ## 25.12.2026 · 0.5.0 – mitattu sellon runko
 
 [Moottori](moottori.md#mitattu-runko-resonance) · [Mittaukset](mittaukset.md#mitattu-runko-050)

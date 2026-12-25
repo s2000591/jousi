@@ -1,0 +1,149 @@
+#pragma once
+#include "Engine.hpp"
+#include <algorithm>
+#include <cmath>
+#include <memory>
+
+namespace jousi {
+// Allocate desks only in prepare. A single desk with expression off is the stock Engine.
+class Performance {
+public:
+    void prepare(double rate, std::uint32_t seed, Parameters p, float bend,
+                 int desks = 1, bool performer = false) {
+        count_ = std::clamp(desks, 1, 4);
+        engines_ = std::make_unique<Engine[]>(count_);
+        rate_ = std::isfinite(rate) ? std::clamp(float(rate), 32000.f, 96000.f) : 48000.f;
+        base_ = p;
+        performer_ = performer;
+        note_ = -1;
+        age_ = 0;
+        for (int i = 0; i < count_; ++i) {
+            engines_[i].setParameters(parameters(i));
+            engines_[i].setPitchBend(bend + seat(i)*.047f);
+            engines_[i].prepare(rate_, seed + 0x9e3779b9u*i);
+        }
+    }
+
+    // In performer mode overlapping keys form a single last-note-priority line.
+    void noteOn(int key, float velocity) noexcept {
+        if (!valid(key, velocity)) return;
+        if (velocity <= 0) { noteOff(key); return; }
+        if (performer_ && note_ >= 0) {
+            legato(note_, key, velocity);
+            return;
+        }
+        for (int i = 0; i < count_; ++i) engines_[i].noteOn(key, velocity);
+        if (performer_) gesture(key, velocity, true);
+    }
+
+    bool legato(int from, int to, float velocity) noexcept {
+        if (!valid(from, velocity) || !valid(to, velocity) || velocity <= 0 || (performer_ && from != note_)) return false;
+        const bool stroke = performer_ && (to == from || std::abs(to-from) >= 7 ||
+                                           velocity > velocity_ + .22f);
+        if (stroke) {
+            noteOff(from);
+            noteOn(to, velocity);
+            return true;
+        }
+        for (int i = 0; i < count_; ++i)
+            if (!engines_[i].legato(from, to, velocity)) return false;
+        if (performer_) gesture(to, velocity, false);
+        return true;
+    }
+
+    void dynamics(int key, float velocity) noexcept {
+        if (!valid(key, velocity) || velocity <= 0) return;
+        for (int i = 0; i < count_; ++i) engines_[i].legato(key, key, velocity);
+        if (performer_ && key == note_) velocity_ = std::min(velocity, 1.f);
+    }
+
+    // Optional score hint, refreshed by the host. Live input needs no lookahead.
+    void anticipate(float seconds, int next) noexcept {
+        if (!performer_) return;
+        const float lead = next < 0 ? .32f : .14f;
+        const float amount = std::clamp(1.f-seconds/lead, 0.f, 1.f);
+        lift_ = amount * (next < 0 ? 1.f : next == note_ || std::abs(next-note_) >= 7 ? .65f : .15f);
+    }
+
+    void noteOff(int key) noexcept {
+        for (int i = 0; i < count_; ++i) engines_[i].noteOff(key);
+        if (key == note_) note_ = -1;
+    }
+    void allNotesOff() noexcept {
+        for (int i = 0; i < count_; ++i) engines_[i].allNotesOff();
+        note_ = -1;
+    }
+
+    Stereo tick() noexcept {
+        Stereo mix{};
+        const bool update = performer_ && note_ >= 0 && age_ % 128 == 0;
+        for (int i = 0; i < count_; ++i) {
+            if (update) engines_[i].setParameters(parameters(i));
+            const Stereo s = engines_[i].tick();
+            const float pan = .25f*seat(i);
+            mix.left += s.left*(1-pan);
+            mix.right += s.right*(1+pan);
+        }
+        ++age_;
+        return {mix.left/count_, mix.right/count_};
+    }
+    void process(float* left, float* right, std::size_t frames) noexcept {
+        for (std::size_t i = 0; i < frames; ++i) {
+            const Stereo s = tick();
+            if (left) left[i] = s.left;
+            if (right) right[i] = s.right;
+        }
+    }
+
+private:
+    static bool valid(int key, float velocity) noexcept {
+        return key >= Engine::minNote && key <= Engine::maxNote && std::isfinite(velocity);
+    }
+    float seat(int i) const noexcept {
+        return count_ == 1 ? 0.f : 2.f*i/(count_-1)-1.f;
+    }
+    void gesture(int key, float velocity, bool stroke) noexcept {
+        const float interval = note_ < 0 ? 0.f : float(key-note_);
+        direction_ = std::clamp(interval/4.f, -1.f, 1.f);
+        quick_ = note_ >= 0 && float(age_)/rate_ < .55f;
+        note_ = key;
+        velocity_ = std::min(velocity, 1.f);
+        stroke_ = stroke;
+        age_ = 0;
+        lift_ = 0;
+    }
+    Parameters parameters(int i) const noexcept {
+        Parameters p = base_;
+        if (count_ > 1) {
+            const float x = seat(i);
+            p.ensemble = 1;
+            p.body += .09f*x;
+            p.speed += .075f*x;
+            p.position -= .055f*x;
+            p.attack *= 1.f+.26f*x;
+            p.release *= 1.f-.16f*x;
+            p.vibrato *= 1.f+.19f*x;
+        }
+        if (performer_ && note_ >= 0) {
+            const float time = float(age_)/rate_;
+            const float accent = (stroke_ ? .24f : .08f)*velocity_*std::exp(-time/.12f);
+            const float bloom = 1.f-std::exp(-time/.42f);
+            const float arc = direction_ * std::exp(-time/.55f);
+            p.vibrato *= (.06f + 1.24f*bloom)*(1.f-.65f*lift_)*(quick_ ? .6f : 1.f);
+            p.position += .13f*arc - .10f*lift_;
+            p.pressure += accent + .13f*(velocity_-.5f) - .18f*lift_;
+            p.speed += .14f*arc + .12f*bloom + accent - .26f*lift_;
+            p.gain *= (.65f + .47f*bloom + accent + .18f*arc)*(1.f-.68f*lift_);
+        }
+        return p;
+    }
+    std::unique_ptr<Engine[]> engines_;
+    Parameters base_{};
+    int count_{}, note_{-1};
+    std::uint64_t age_{};
+    float rate_{48000}, velocity_{}, lift_{};
+    float direction_{};
+    bool quick_{};
+    bool performer_{}, stroke_{};
+};
+} // namespace jousi

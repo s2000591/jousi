@@ -3,13 +3,14 @@
 //        [--hold 4] [--tail 1.5] [--sr 48000] [--seed 123] [--stagger 0]
 //        [--set name=value]...   (name = any Parameters field)
 //        [--score file] [--bend semitones]
+// --desks 1..4 layers four-player groups. --performer interprets a monophonic score.
 // A score plays one melodic line instead of --notes. Lines, times in seconds:
 //   n start end midi velocity    a note; it is slurred to the next one when
 //                                that starts within 30 ms of its end
 //   v time velocity              dynamics inside a note (crescendo, diminuendo)
 //   # comment
 // Writes a 32-bit float stereo WAV. Exit code 2 on bad arguments.
-#include "jousi/Engine.hpp"
+#include "jousi/Performance.hpp"
 #include "jousi/Presets.hpp"
 #include <algorithm>
 #include <cmath>
@@ -44,6 +45,8 @@ int main(int argc,char** argv) {
     Parameters p{};
     std::vector<int> notes{55};
     float vel=.8f,hold=4,tail=1.5f,stagger=0,bend=0;int sr=48000;std::uint32_t seed=123;
+    int desks=1;
+    bool performer=false;
     std::string score;
     for(int i=2;i<argc;++i) {
         const std::string a=argv[i];
@@ -61,6 +64,8 @@ int main(int argc,char** argv) {
         else if(a=="--tail") tail=float(std::atof(next()));
         else if(a=="--stagger") stagger=float(std::atof(next()));
         else if(a=="--sr") sr=std::atoi(next());
+        else if(a=="--desks") desks=std::atoi(next());
+        else if(a=="--performer") performer=true;
         else if(a=="--score") score=next();
         else if(a=="--bend") bend=float(std::atof(next()));
         else if(a=="--seed") seed=std::uint32_t(std::strtoul(next(),nullptr,10));
@@ -69,8 +74,12 @@ int main(int argc,char** argv) {
             if(eq==std::string::npos||!setField(p,v.substr(0,eq),float(std::atof(v.c_str()+eq+1)))){std::fprintf(stderr,"bad --set %s\n",v.c_str());return 2;}
         } else {std::fprintf(stderr,"unknown option %s\n",a.c_str());return 2;}
     }
-    auto engine=std::make_unique<Engine>();
-    engine->setParameters(p);engine->setPitchBend(bend);engine->prepare(sr,seed);
+    if(desks<1 || desks>4 || (performer && score.empty())) {
+        std::fprintf(stderr,"Use --desks 1..4 and provide --score with --performer.\n");
+        return 2;
+    }
+    auto engine=std::make_unique<Performance>();
+    engine->prepare(sr,seed,p,bend,desks,performer);
     struct Note {double start,end;int midi;float velocity;};
     struct Dynamic {double time;float velocity;};
     std::vector<Note> line;std::vector<Dynamic> dynamics;
@@ -101,7 +110,12 @@ int main(int argc,char** argv) {
                 if(sounding<0||!engine->legato(sounding,n.midi,n.velocity)){if(sounding>=0)engine->noteOff(sounding);engine->noteOn(n.midi,n.velocity);}
                 sounding=n.midi;until=n.end;
             }
-            while(dyn<dynamics.size()&&t>=dynamics[dyn].time){if(sounding>=0)engine->legato(sounding,sounding,dynamics[dyn].velocity);++dyn;}
+            while(dyn<dynamics.size()&&t>=dynamics[dyn].time){if(sounding>=0)engine->dynamics(sounding,dynamics[dyn].velocity);++dyn;}
+            if(performer && sounding>=0) {
+                const bool linked=note<line.size() && line[note].start-until<=.03;
+                const double boundary=linked ? line[note].start : until;
+                engine->anticipate(float(boundary-t),linked ? line[note].midi : -1);
+            }
             const auto s=engine->tick();l[done]=s.left;r[done]=s.right;
         }
     }

@@ -1,8 +1,34 @@
-# Jousi – moottorin mittaukset (0.4.0)
+# Jousi – moottorin mittaukset (0.6.0)
 
 Moottori mitataan samalla työkalulla ja samoilla tunnusluvuilla kuin vertailuäänitteet
 ([reference-analysis.md](reference-analysis.md)). Versioiden 0.2.0 ja 0.3.0 vertailuluvut ovat ajosta 25.12.2026 (Linux, GCC 13,
 Release). Nuottikohtaiset rivit: [engine_metrics.csv](engine_metrics.csv).
+
+## Jousisto ja soittaja
+
+0.6.0, Linux, GCC 14.2, 48 kHz. Koko stereotiedoston FFmpeg ebur128
+ja NumPyn kanavakorrelaatio ennen kuuntelutason tasausta.
+
+| Koe | LUFS | Huippu | L/R |
+|---|---:|---:|---:|
+| Silkkipadi 16 | −15,1 | 0,613 | 0,754 |
+| Silkkipadi 64 | −21,1 | 0,304 | 0,690 |
+| Sellot 64 | −21,2 | 0,324 | 0,619 |
+| Suora | −24,4 | 0,211 | 0,947 |
+| Soittaja | −24,4 | 0,228 | 0,948 |
+
+Koekuuntelussa jokaisen raidan tavoite oli −22 LUFS vakiovahvistuksella.
+Perusmoottorin mittaus ajettiin myös komennolla
+`python tools/measure_engine.py build/jousi_render`. Sellon mf-painopiste
+oli 618 Hz ja viulun 801 Hz.
+
+```sh
+build/jousi_render J06-0.wav --preset "Silk Tasto" --set ensemble=1 --set attack=2.6 --set release=4 --notes 48,55,60,64 --hold 13 --tail 6
+build/jousi_render J06-1.wav --preset "Silk Tasto" --set ensemble=1 --set attack=2.6 --set release=4 --notes 48,55,60,64 --hold 13 --tail 6 --desks 4
+build/jousi_render J06-2.wav --preset "Cello Section" --notes 36,43,48,51 --desks 4 --hold 13 --tail 6 --set attack=3.1 --set release=4
+build/jousi_render J06-3.wav --preset "Cello Solo" --score tools/fraasi.txt
+build/jousi_render J06-4.wav --preset "Cello Solo" --score tools/fraasi.txt --performer
+```
 
 ## Mitattu runko (0.5.0)
 

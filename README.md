@@ -4,8 +4,15 @@ Kokeellinen, kokonaan synteettinen jousisoitinpadien moottori. Moottori ei käyt
 kappalegeneraattoria. Tavoitteena on läheltä kuullun jousen rouheus, orgaaninen elävyys sekä viulu- ja
 sellomaisten sointien jatkuva välimuoto.
 
-**Versio 0.5.0** (25.12.2026). Itsenäinen C++17-kirjasto ilman riippuvuuksia. VST3 ja erillissovellus
+**Versio 0.6.0** (25.12.2026). Itsenäinen C++17-kirjasto ilman riippuvuuksia. VST3 ja erillissovellus
 puuttuvat vielä, joten moottoria voi toistaiseksi kuunnella vain renderöimällä.
+
+## Jousisto ja soittaja
+
+Valitse 2–4 neljän soittajan ryhmää säveltä kohti valitsimella `--desks`.
+Yksi ryhmä käyttää presetin alkuperäistä kokoa. Yksiäänisen nuottirivin
+`--performer` tulkitsee jousenvaihdot ja fraasien loput. Katso
+[kuuntelukokeet ja komennot](docs/mittaukset.md#jousisto-ja-soittaja).
 
 ## Kuuntele
 
