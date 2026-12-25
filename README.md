@@ -1,6 +1,6 @@
 # Jousi
 
-Kokeellinen, kokonaan synteettinen jousisoitinpadien moottori. Ei PCM-näytteitä eikä valmista
+Kokeellinen, kokonaan synteettinen jousisoitinpadien moottori. Moottori ei käytä PCM-näytteitä eikä sisällä
 kappalegeneraattoria. Tavoitteena on läheltä kuullun jousen rouheus, orgaaninen elävyys sekä viulu- ja
 sellomaisten sointien jatkuva välimuoto.
 
@@ -8,6 +8,13 @@ sellomaisten sointien jatkuva välimuoto.
 puuttuvat vielä, joten moottoria voi toistaiseksi kuunnella vain renderöimällä.
 
 ## Kuuntele
+
+### 0.4.0 · Soolosellon vertailuparit
+
+- **Chopin, preludi h-molli op. 28 nro 6** · [Tumma](samples/Jousi-Chopin-Tumma.mp3) ja [Kantava](samples/Jousi-Chopin-Kantava.mp3) (1 min 52 s kumpikin). Sama vasemman käden melodia kahdella rungon painotuksella.
+- **Walton, Passacaglia** · [A – alkuperäinen äänite](samples/Walton-A.mp3) ja [B – Jousi](samples/Walton-B.mp3) (30 s kumpikin). Vertaa jousen tarttumista kieleen ja matalan sellon sointia samassa kohdassa.
+
+### 0.3.0 · Sointinäytteet
 
 [sointu](samples/jousi-sointu.mp3) · [sello](samples/jousi-sello.mp3) ·
 [dynamiikka](samples/jousi-dynamiikka.mp3) · [hartsi](samples/jousi-hartsi.mp3) ·
@@ -19,7 +26,7 @@ Näytteiden sisältö ja tekotapa: [docs/mittaukset.md](docs/mittaukset.md#kuunt
 
 - **Cello Dark** ja **Cello Carry** ovat kaksi sooloselloasetusta. Kokeile samaa matalaa C:tä molemmilla. Säädä rungon vaikutusta parametrilla `depth` ja matalien resonanssien painotusta parametrilla `focus`.
 - **`legato(from, to, velocity)`** siirtää jo soivan äänen toiselle sävelelle. Sormi vaihtuu ja jousi jatkaa samaa vetoa. Tavallinen `noteOn` käynnistää edelleen uuden äänen.
-- Yllä olevat viisi kuuntelunäytettä ovat versiosta 0.3.0. Uuden parin voi renderöidä [mittausohjeella](docs/mittaukset.md#soolosellon-vertailu).
+- [Mittausohjeella](docs/mittaukset.md#soolosellon-vertailu) voit kokeilla molempia asetuksia yksittäisellä C2-sävelellä.
 
 ## Mitä 0.3.0 toi
 

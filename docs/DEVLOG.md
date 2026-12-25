@@ -17,7 +17,12 @@ Aiemmat yhdeksän asetusta ohittavat lisäkerroksen. Toteutus jatkaa 0.3.0:n poh
 vuototarkistuksen ollessa pois käytöstä. Perusmittauksen 54 nuottia säilyivät ennallaan.
 Katso [mittaukset](mittaukset.md#soolosellon-vertailu). Uusien asetusten kuuntelu jää
 arvioitavaksi. Tarkista erityisesti sävelvaihdot, suuren hypyn liuku ja matalan kielen paino.
-Täyspitkät kuuntelukokeet ovat erillisessä soittimessa. Vertailuäänitteitä ei sisällytetty.
+
+**Kuuntelu.** Lisäsimme [kaksi vertailuparia](mittaukset.md#kuuntelunäytteet) kansioon `samples/`,
+jotta sävelten sidontaa ja rungon painotusta voi arvioida samoilla otoilla myös ilman erillistä soitinta.
+Chopin-parissa vaihtuu sellon asetus. Walton-parissa voi verrata alkuperäistä esitystä sen pohjalta
+ohjattuun synteesiin. Poikkeuksena mukana on 30 sekunnin ote alkuperäisäänitteestä (`Walton-A.mp3`).
+Moottori ei lue näitä tiedostoja. Muutos koskee vain kuuntelunäytteitä ja dokumentaatiota.
 
 ## 25.12.2026 · 0.3.0 – sointi vertailuäänitteiden mukaan, lineaarinen lähtö, neljä soittajaa
 
