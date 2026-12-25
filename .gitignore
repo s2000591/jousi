@@ -8,3 +8,6 @@ __pycache__/
 *.aiff
 *.mp3
 /jousi_tests
+
+# Kuuntelunäytteet ovat repossa, muu ääni ei.
+!/samples/*.mp3

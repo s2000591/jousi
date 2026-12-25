@@ -5,6 +5,10 @@
 
 namespace jousi {
 struct Preset { std::string_view name; Parameters parameters; };
+// Values are unchanged since 0.1.0 / 0.2.0. The engine of 0.3.0 reads them
+// differently: brighter and velocity sensitive, grain audible, ensemble up to
+// four players. They are starting points measured in docs/mittaukset.md,
+// not yet finished by ear.
 inline constexpr std::array<Preset,9> presets{{
     // body, pressure, speed, position, grain, wildness, life, vibrato,
     // ensemble, width, attack seconds, release seconds, gain

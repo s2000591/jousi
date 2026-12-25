@@ -1,6 +1,76 @@
 # Jousi – kehityspäiväkirja
 
-Uusin merkintä on ensin. Äänitiedostot ovat erillisessä kuuntelupaketissa. Tässä eritellään koodin muutokset, mittaukset ja kuuntelutulkinnat.
+Uusin merkintä on ensin. Tässä eritellään koodin muutokset, mittaukset ja kuuntelutulkinnat. Versiosta 0.3.0 alkaen kuuntelunäytteet ovat kansiossa `samples/`; sitä vanhemmat olivat erillisessä kuuntelupaketissa.
+
+## 25.12.2026 · 0.3.0 – sointi vertailuäänitteiden mukaan, lineaarinen lähtö, neljä soittajaa
+
+[Moottorin nykytila](moottori.md) · [Mittaukset ennen ja jälkeen](mittaukset.md) · [Avoimet asiat](tiekartta.md)
+
+**Miksi.** Katselmuksessa moottori ajettiin ensimmäistä kertaa saman analyysin läpi kuin
+vertailuäänitteet. Tulos: sointi oli paljon äänitteitä tummempi (osasävelet 8+ sellolla 1,5 %,
+äänitteissä 13,8 %), velocity muutti käytännössä vain tasoa, lähdön kyllästys säröytti jo yhtä nuottia
+(1,3 %, kahdellatoista 5,7 %), stereokuva oli lähes mono (L/R-korrelaatio 0,9) ja `grain` ei lisännyt
+kohinaa mitattavasti.
+
+**Mitä tehtiin.**
+
+1. *Sointi.* Yläsävelten kaltevuus ja rungon resonanssit sovitettiin Iowan vanhempaan aineistoon
+   (kolme dynamiikkaa). Velocitylla on nyt oma terminsä kaltevuudessa. Runko sai nousevan kallistuksen,
+   ja `body` liu'uttaa resonansseja ristihäivytyksen sijaan.
+2. *Kitkakerrokset.* Hartsikohina ja aaltoputken aalto kulkevat rungon suotimen läpi. Kohinan kaista
+   aukeaa tallaa kohti, ja taso seuraa soittovoimakkuutta. `grain` on kalibroitu: 1,0 ≈ 3 % jäännöstä.
+3. *Kontakti.* Aaltoputki vaikeni raskaalla, hitaalla jousella ylimmissä oktaaveissa. Nyt ote
+   mukautuu, kunnes kieli taas luistaa.
+4. *Lähtö.* Kyllästys korvattiin rajoittimella, joka on kynnyksen alla täsmälleen lineaarinen.
+   Äänen taso nousi 7–8 dB.
+5. *Ensemble.* Yhdestä neljään soittajaa per ääni. Soolo on keskellä, ja täysi ensemble levittyy
+   laidasta laitaan.
+6. *Suorituskyky.* Jokaisella osasävelellä on oma osoittimensa, ja hitaat laskut tehdään 16 näytteen
+   välein. Yksi soittaja maksaa noin puolet entisestä.
+7. *Rajapinta.* `setPitchBend`, `setSustain`, `limiterGain`.
+8. *Työkalut.* `jousi_render`, `tools/measure_engine.py`, `tools/make_samples.py`, GitHub Actions
+   (Linux ja Windows), kuuntelunäytteet kansiossa `samples/`.
+
+**Kompromissit ja varaukset.**
+
+- Viritys on tehty **mittauksilla, ei korvalla**. Kertoimet on sovitettu samaan aineistoon, jolla tulos
+  mitataan, joten taulukot kertovat sovituksen onnistuneen, eivät sitä, miltä moottori kuulostaa.
+  Kuuntelu on seuraava askel.
+- Presetien arvot ovat ennallaan, mutta ne soivat eri tavalla: kirkkaammin, kovempaa ja leveämpänä.
+  Vanhojen presetien bittitarkka yhteensopivuus 0.1.0:n ja 0.2.0:n kanssa päättyi tähän.
+- Luiston heilunnan määrät (`life`, `wildness`) puolitettiin. Kirkkaammalla soinnilla sama heilunta olisi
+  moninkertaistanut kohinan.
+- `bite`-kitkan kerroin pieneni 0,6-kertaiseksi samasta syystä.
+- Täysi ensemble (neljä soittajaa) vie lähes saman verran tehoa kuin 0.2.0:n kaksi.
+- Rajoittimessa ei ole ennakointia. Äkillinen huippu saa vahvistuksen putoamaan yhden näytteen aikana.
+
+**Katselmuksen virheet, jotka korjaantuivat työn aikana.**
+
+- Väite "aaltoputki on C6:ssa 176 senttiä alavireinen" oli mittausvirhe. Vire pysyy noin ±10 sentin
+  sisällä. Todellinen vika oli kontaktin vaikeneminen (kohta 3).
+- Väite "kitkakerros on liian hiljainen" piti paikkansa `grain`-säätimen osalta, mutta ei suhteessa
+  äänitteisiin: niissä harmonisten ulkopuolista energiaa on vielä vähemmän (0,1–0,3 %, mikrofoni
+  1,5 m:n päässä). Moottorin jäännös tulee enimmäkseen luiston heilunnasta.
+
+### Tarkistukset
+
+- Linux, GCC 13.3, Release: 83/83. AddressSanitizer ja UndefinedBehaviorSanitizer: 83/83, ei löydöksiä.
+- GitHub Actions: Ubuntu (GCC) ja Windows (MSVC), molemmat läpi.
+- Ohjausvälin (16 näytettä) taajuudelta 3 kHz ja sen kerrannaisilta ei löytynyt erottuvaa ylimääräistä
+  ääntä: taso oli enintään 5 dB viereisiä taajuuksia korkeampi (kolme nuottia, neljä asetusta, myös
+  täysi vibrato ja `wildness` 1), mikä mahtuu kohinan hajontaan.
+- Isäntäohjelmassa ei ole testattu. Plugin-käärettä ei ole.
+
+### Kuuntelu
+
+Näytteet ovat kansiossa [`samples/`](../samples) ja niiden sisältö [mittaukset.md](mittaukset.md):ssä.
+Niitä ei ole kuunneltu ennen julkaisua. Kysymyksiä kuuntelijalle:
+
+1. Onko mf–ff liian kirkas padiksi? Jos on, `velocity`-termin kerrointa pienennetään tai lisätään
+   säädin dynamiikan määrälle.
+2. Kuuluuko `grain` nyt hartsina vai erillisenä suhinana?
+3. Onko Fraying Contact (jäännös 20 %) liikaa?
+4. Onko täysi ensemble liian leveä tai liian epävireinen (±10 senttiä)?
 
 ## 25.12.2026 · 0.2.0 – jousen pito ja uusi veto
 

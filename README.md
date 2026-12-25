@@ -1,24 +1,44 @@
 # Jousi
 
-[Kehityspäiväkirja – toteutukset, perustelut, kokeet ja avoimet kysymykset](docs/DEVLOG.md)
+Kokeellinen, kokonaan synteettinen jousisoitinpadien moottori. Ei PCM-näytteitä eikä valmista
+kappalegeneraattoria. Tavoitteena on läheltä kuullun jousen rouheus, orgaaninen elävyys sekä viulu- ja
+sellomaisten sointien jatkuva välimuoto.
 
-Kokeellinen, kokonaan synteettinen jousisoitinpadien moottori. Ei PCM-näytteitä eikä valmista kappalegeneraattoria. Tavoitteena on lähellä kuullun jousen rouheus, orgaaninen elävyys sekä viulu- ja sellomaisten sointien jatkuva välimuoto.
+**Versio 0.3.0** (25.12.2026). Itsenäinen C++17-kirjasto ilman riippuvuuksia. VST3 ja erillissovellus
+puuttuvat vielä, joten moottoria voi toistaiseksi kuunnella vain renderöimällä.
 
-## 0.2.0 – jousen kosketus
+## Kuuntele
 
-Vertaa samalla soitolla presettejä **Rosin Close** ja **Rosin Contact**. Ensimmäinen käyttää alkuperäistä mallia. Jälkimmäisessä kitkan purkaukset seuraavat kielen ja jousen välistä pitoa, ja jousenvaihdossa paine hellittää ennen seuraavaa vetoa. **Fraying Hair** ja **Fraying Contact** antavat voimakkaamman vertailuparin. Pidä yhtä ääntä pohjassa ainakin kuusi sekuntia, jotta ehdit kuulla suunnanvaihdon.
+[sointu](samples/jousi-sointu.mp3) · [sello](samples/jousi-sello.mp3) ·
+[dynamiikka](samples/jousi-dynamiikka.mp3) · [hartsi](samples/jousi-hartsi.mp3) ·
+[lasi](samples/jousi-lasi.mp3)
 
-- `bite` (0–1) siirtää kitkarahinan ajoitusta perussävelen kierrosta aaltoputken omiin luistoihin. `grain` vaikuttaa edelleen kitkakerroksen tasoon.
-- `bowChange` (0–1) säätää jousen hidastumista, paineen hellitystä ja vedon alun lyhyttä tarttumista.
-- Molemmat uudet säätimet ovat oletuksena nollassa. Alkuperäisten seitsemän presetin järjestys ja säädöt säilyvät. Kun 12 äänen raja ylittyy, korvattava ääni vaimenee lyhyesti myös vanhoissa asetuksissa.
+Näytteiden sisältö ja tekotapa: [docs/mittaukset.md](docs/mittaukset.md#kuuntelunäytteet).
 
-### Moottori
+## Mitä 0.3.0 toi
 
-- Itsenäinen C++17-ydin, 12 äänen polyfonia, kaksi virtuaalista soittajaa jokaiselle äänelle.
-- Sävelkorkeuteen lukittu harmoninen synteesi ja epälineaarinen jousikontaktin aaltoputki.
-- Jousen paine, nopeus, sijainti, kitkarouheus, epävakaus, elämä, vibrato, runkomorfaus ja stereoleveys.
-- Yhdeksän asetusta löytyy tiedostosta `include/jousi/Presets.hpp`.
-- Itsenäinen kirjasto toimii ilman JUCEa. VST3 ja erillissovellus puuttuvat vielä.
+- **Sointi on sovitettu vertailuäänitteisiin.** Yläsävelten määrä vastaa nyt Iowan sello- ja
+  viuluäänitteitä, ja soittovoimakkuus muuttaa sointia eikä vain tasoa.
+- **`grain` kuuluu.** Hartsikohina ja aaltoputki kulkevat rungon läpi ja saavat saman värin kuin sävel.
+- **Lineaarinen lähtö.** Kyllästyksen tilalla on rajoitin, joka ei koske tavalliseen sointuun.
+  Taso on 7–8 dB korkeampi.
+- **Yhdestä neljään soittajaa per ääni** ja leveä stereokuva. Soolo on keskellä.
+- **Puolet kevyempi soittaja**, `setPitchBend`, `setSustain`.
+- Presetien arvot ovat ennallaan, mutta ne soivat eri tavalla kuin 0.2.0:ssa.
+
+Viritys on tehty mittauksilla, ei vielä korvalla. Tarkemmin: [kehityspäiväkirja](docs/DEVLOG.md).
+
+## Moottori lyhyesti
+
+- 12 äänen polyfonia, 1–4 virtuaalista soittajaa jokaiselle äänelle.
+- Sävelkorkeuteen lukittu harmoninen synteesi (enintään 40 osasäveltä), epälineaarinen
+  jousikontaktin aaltoputki ja kitkakohina.
+- Säätimet: runko (sello–viulu), jousen paine, nopeus ja paikka, rouheus, epävakaus, elämä, vibrato,
+  ensemble, leveys, alku, loppu, taso, kitkan ote ja jousenvaihto.
+- Yhdeksän presetiä: [`include/jousi/Presets.hpp`](include/jousi/Presets.hpp).
+- Ei muistinvarausta, lukkoja eikä I/O:ta `prepare`-kutsun jälkeen. Ei viivettä.
+
+Kaavat, parametrit ja rajat: [docs/moottori.md](docs/moottori.md).
 
 ## Kääntäminen ja testit
 
@@ -28,21 +48,53 @@ cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-Ilman CMakea testit voi kääntää suoraan GCC:llä.
+Ilman CMakea:
 
 ```sh
-g++ -std=c++17 -O3 -Iinclude src/Engine.cpp tests/engine_tests.cpp -o jousi_tests
-./jousi_tests
+g++ -std=c++17 -O3 -Iinclude src/Engine.cpp tests/engine_tests.cpp -o jousi_tests && ./jousi_tests
 ```
 
-Kutsu aluksi `setParameters` ja `Engine::prepare(sampleRate)`. Käytä sitten metodeja `noteOn`, `noteOff` ja `process(left, right, frames)` samasta audiosäikeestä. Välitä myös säätimien muutokset tämän säikeen kautta. Moottorin tuettu näytteenottotaajuus 32–96 kHz, MIDI 36–96.
+Testit (83 tarkistusta) ajetaan myös GitHub Actionsissa Linuxilla ja Windowsilla.
+
+## Renderöinti ja mittaus
+
+```sh
+# 32-bittinen stereo-WAV: preset, nuotit, voimakkuus, pito ja häntä sekunteina
+build/jousi_render sointu.wav --preset "Warm Quartet" --notes 48,55,60,64,67 --stagger 0.7 --hold 10 --tail 4 --vel 0.7
+# yksittäisen säätimen muutos
+build/jousi_render lahella.wav --preset "Rosin Close" --notes 55 --set grain=1 --set bite=0.85
+
+# moottori vertailuäänitteitä vasten (numpy, scipy, ffmpeg)
+python tools/measure_engine.py build/jousi_render docs/engine_metrics.csv
+# kuuntelunäytteet uudelleen
+python tools/make_samples.py build/jousi_render samples
+```
+
+## Käyttö koodista
+
+```cpp
+#include "jousi/Engine.hpp"
+#include "jousi/Presets.hpp"
+
+auto engine = std::make_unique<jousi::Engine>();   // noin 1,6 Mt
+engine->setParameters(jousi::presets[4].parameters);
+engine->prepare(48000.0);                           // 32–96 kHz
+engine->noteOn(60, 0.8f);                           // MIDI 36–96
+engine->process(left, right, frames);
+```
+
+Kutsu kaikkia metodeja samasta audiosäikeestä.
 
 ## Dokumentaatio
 
-- [Versio 0.2.0 ja toistettava vertailu](docs/contact.md)
-- [Aineisto, analyysimenetelmät ja mittaustulokset](docs/reference-analysis.md)
-- [Ensimmäisen version rakenne ja parametrit](docs/engine-design.md)
-- [Yksittäisten nuottien mittaukset](docs/reference_metrics.csv)
-- [Viiteaineiston lähteet ja tarkistussummat](docs/reference_manifest.csv)
+Kaikki dokumentit ja se, mihin mikin asia kirjataan: [docs/README.md](docs/README.md).
 
-Viiteaineistona käytetään University of Iowan vapaasti käytettäväksi tarkoitettuja Musical Instrument Samples -testiääniä. Näytteitä ei sisällytetä repoon eikä moottoriin. Lisenssivalinta omalle moottorille jätetään projektin omistajalle.
+- [Moottorin nykytila](docs/moottori.md)
+- [Mittaukset](docs/mittaukset.md)
+- [Tiekartta ja avoimet asiat](docs/tiekartta.md)
+- [Kehityspäiväkirja](docs/DEVLOG.md)
+- [Vertailuäänitteiden analyysi](docs/reference-analysis.md)
+
+Viiteaineistona käytetään University of Iowan vapaasti käytettäväksi tarkoitettuja Musical Instrument
+Samples -testiääniä. Niitä ei sisällytetä repoon eikä moottoriin. Lisenssivalinta omalle moottorille
+on projektin omistajan päätettävä.

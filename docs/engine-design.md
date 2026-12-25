@@ -1,5 +1,7 @@
 # Synteesimoottori 0.1.0 – ensimmäinen tutkimusprototyyppi
 
+> **Historiallinen kuvaus versiosta 0.1.0.** Osa luvuista ja rajoituksista ei enää päde. Nykytila: [moottori.md](moottori.md), muutokset: [DEVLOG.md](DEVLOG.md).
+
 ## Suunnittelutavoite
 
 Realistinen jousen läsnäolo, ei yksinomaan perinteisen soittimen korvaaminen. Pitkä padin sävel saa kehittyä ja elää myös ilman jatkuvaa MIDI-ohjausta. Ei sampleja, ei wavetableista kopioituja ääniaaltoja, ei reverbillä peiteltyä kliinistä oskillaattoria.
