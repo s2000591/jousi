@@ -112,8 +112,178 @@ void stealTest(){
     check(silence.left==0 && silence.right==0,"reset clears steal compensation");
 }
 
+// A patch without drift, vibrato, jitter, friction or a second player:
+// every partial sits on an exact multiple of the note.
+Parameters still() {
+    Parameters p{};p.ensemble=0;p.vibrato=0;p.life=0;p.wildness=0;p.grain=0;p.attack=.04f;
+    return p;
+}
+std::vector<float> renderMono(Parameters p,const std::vector<int>& notes,float velocity,double seconds,int sr=48000,double skip=1.0) {
+    auto e=std::make_unique<Engine>();e->setParameters(p);e->prepare(sr,123);
+    for(int n:notes)e->noteOn(n,velocity);
+    for(int i=0;i<int(skip*sr);++i)e->tick();
+    std::vector<float> x(std::size_t(seconds*sr));
+    for(auto& v:x){const auto s=e->tick();v=.5f*(s.left+s.right);}
+    return x;
+}
+// Hann-windowed power at one frequency.
+double powerAt(const std::vector<float>& x,double hz,int sr) {
+    const double pi=3.14159265358979323846,w=2*pi*hz/sr,n=double(x.size());
+    double re=0,im=0;
+    for(std::size_t i=0;i<x.size();++i){
+        const double h=.5-.5*std::cos(2*pi*double(i)/n);
+        re+=h*x[i]*std::cos(w*double(i));im+=h*x[i]*std::sin(w*double(i));
+    }
+    return re*re+im*im;
+}
+// Shares of the harmonic energy as in docs/reference-analysis.md, plus the
+// energy found halfway between the partials relative to the harmonics.
+struct Spectrum {double first3{},upper{},between{},centroid{};};
+Spectrum spectrum(Parameters p,int midi,float velocity,int sr=48000) {
+    const auto x=renderMono(p,{midi},velocity,1.0,sr);
+    const double f0=440*std::exp2((midi-69)/12.);
+    const int count=int(std::min(12000.,.45*sr)/f0);
+    double total=0,first=0,upper=0,between=0,weighted=0;
+    for(int k=1;k<=count;++k){
+        const double h=powerAt(x,k*f0,sr);
+        total+=h;weighted+=h*k*f0;
+        if(k<=3)first+=h;
+        if(k>=8)upper+=h;
+        between+=powerAt(x,(k+.5)*f0,sr);
+    }
+    return {100*first/total,100*upper/total,between/total,weighted/total};
+}
+double median3(double a,double b,double c){return std::max(std::min(a,b),std::min(std::max(a,b),c));}
+
+// 0.3.0: spectrum against the reference recordings, velocity, body and friction.
+void toneTest() {
+    for(int body=0;body<2;++body) {
+        auto p=still();p.body=float(body);
+        const int base=body?55:43; // same ranges as the measured G and D strings
+        double upper[3],first[3];
+        const float dynamics[3]={.2f,.6f,1.f};
+        for(int d=0;d<3;++d) {
+            const auto a=spectrum(p,base,dynamics[d]),b=spectrum(p,base+6,dynamics[d]),c=spectrum(p,base+12,dynamics[d]);
+            upper[d]=median3(a.upper,b.upper,c.upper);first[d]=median3(a.first3,b.first3,c.first3);
+        }
+        std::cout<<(body?"violin":"cello")<<" partials 8+ pp/mf/ff "<<upper[0]<<" "<<upper[1]<<" "<<upper[2]
+                 <<" %, partials 1-3 "<<first[0]<<" "<<first[1]<<" "<<first[2]<<" %\n";
+        // Reference medians: cello 8.0 / 13.8 / 25.6 %, violin 1.5 / 5.0 / 11.9 %.
+        check(upper[2]>2.5*upper[0]&&first[2]<first[0]-10,"velocity changes the spectrum, not only the level");
+        if(body==0) check(upper[1]>9&&upper[1]<20&&upper[0]>4&&upper[2]<36,"cello upper partials near the reference recordings");
+        else check(upper[1]>3&&upper[1]<8&&upper[0]>.7&&upper[2]<19,"violin upper partials near the reference recordings");
+    }
+    auto p=still();
+    // The two bodies share the overall slope at one pitch; the formants differ.
+    auto c=p;c.body=0;auto v=p;v.body=1;
+    const auto cello=renderMono(c,{55},.6f,1.0),violin=renderMono(v,{55},.6f,1.0);
+    double difference=0;
+    for(int k=1;k<=12;++k) difference+=std::abs(10*std::log10(powerAt(cello,k*195.9977,48000)/powerAt(violin,k*195.9977,48000)))/12;
+    std::cout<<"G3 cello against violin body: mean partial difference "<<difference<<" dB\n";
+    check(difference>1.5,"body morph changes spectrum");
+    const auto low=spectrum(p,60,.6f,44100),high=spectrum(p,60,.6f,96000);
+    check(std::abs(low.upper-high.upper)<.15*high.upper,"spectrum independent of sample rate");
+    auto g=p;g.grain=1;
+    const auto clean=spectrum(p,60,.6f),rosin=spectrum(g,60,.6f);
+    std::cout<<"energy between partials: grain 0 "<<clean.between<<", grain 1 "<<rosin.between<<'\n';
+    check(rosin.between>1000*clean.between&&rosin.between>.0001,"grain is audible between the partials");
+    auto bright=g;bright.position=1;auto dark=g;dark.position=0;
+    check(spectrum(bright,60,.6f).between>1.3*spectrum(dark,60,.6f).between,"rosin noise opens toward the bridge");
+}
+
+// 0.3.0: linear output, limiter, level.
+void outputTest() {
+    auto run=[](float gain,const std::vector<int>& notes,float velocity,float& minGain,double& peak) {
+        auto p=still();p.gain=gain;
+        auto e=std::make_unique<Engine>();e->setParameters(p);e->prepare(48000,9);
+        for(int n:notes)e->noteOn(n,velocity);
+        std::vector<float> x(48000);minGain=1;peak=0;
+        for(int i=0;i<96000;++i){
+            const auto s=e->tick();minGain=std::min(minGain,e->limiterGain());
+            peak=std::max(peak,double(std::max(std::abs(s.left),std::abs(s.right))));
+            if(i>=48000)x[std::size_t(i-48000)]=s.left;
+        }
+        return x;
+    };
+    float quietGain,loudGain;double quietPeak,loudPeak;
+    const std::vector<int> chord{48,55,64};
+    const auto quiet=run(.1f,chord,.8f,quietGain,quietPeak),loud=run(.65f,chord,.8f,loudGain,loudPeak);
+    double worst=0,size=0;
+    for(std::size_t i=0;i<quiet.size();++i){worst=std::max(worst,double(std::abs(loud[i]-6.5f*quiet[i])));size=std::max(size,double(std::abs(loud[i])));}
+    std::cout<<"three-note chord peak "<<loudPeak<<", deviation from linear "<<worst/size<<'\n';
+    check(quietGain==1&&loudGain==1&&worst<1e-3*size,"output is linear for an ordinary chord");
+    check(loudPeak>.25&&loudPeak<.70,"an ordinary chord sits below the limiter threshold");
+    const std::vector<int> cluster{36,43,48,52,55,59,60,62,64,67,71,72};
+    float clusterGain;double clusterPeak;
+    run(1.f,cluster,1.f,clusterGain,clusterPeak);
+    std::cout<<"twelve notes at full gain: peak "<<clusterPeak<<", limiter gain down to "<<clusterGain<<'\n';
+    check(clusterGain<.9f&&clusterPeak<=.9701,"limiter holds a dense fortissimo under the ceiling");
+    float one;double onePeak;
+    const auto single=run(.65f,{55},.6f,one,onePeak);
+    double sum=0;for(float v:single)sum+=double(v)*v;
+    const double level=10*std::log10(sum/double(single.size()));
+    std::cout<<"one mezzo-forte note "<<level<<" dBFS RMS per channel\n";
+    check(level>-27&&level<-17,"single-note level in the intended range");
+}
+
+// 0.3.0: players, panorama, contact in the top octave, bend and pedal.
+void ensembleTest() {
+    auto measure=[](Parameters p,double& correlation,double& balance) {
+        auto e=std::make_unique<Engine>();e->setParameters(p);e->prepare(48000,5);
+        for(int n:{48,55,64})e->noteOn(n,.8f);
+        double ll=0,rr=0,lr=0;
+        for(int i=0;i<48000*5;++i){const auto s=e->tick();if(i<48000)continue;ll+=double(s.left)*s.left;rr+=double(s.right)*s.right;lr+=double(s.left)*s.right;}
+        correlation=lr/std::sqrt(ll*rr);balance=10*std::log10(ll/rr);
+    };
+    Parameters p{};p.attack=.04f;
+    double corr,balance;
+    auto wide=p;wide.ensemble=1;wide.width=1;measure(wide,corr,balance);
+    std::cout<<"four players, full width: L/R correlation "<<corr<<", balance "<<balance<<" dB\n";
+    check(corr<.72&&corr>.1&&std::abs(balance)<1.5,"full ensemble is wide and balanced");
+    auto solo=p;solo.ensemble=0;solo.width=1;measure(solo,corr,balance);
+    std::cout<<"one player: correlation "<<corr<<", balance "<<balance<<" dB\n";
+    check(corr>.999&&std::abs(balance)<.01,"a single player sits in the centre");
+    auto duo=p;duo.ensemble=.5f;duo.width=1;measure(duo,corr,balance);
+    check(corr<.9&&std::abs(balance)<2,"half ensemble already spreads to the sides");
+
+    // Heavy, slow bow near the bridge: 0.2.0 stuck for good in the top octaves.
+    auto heavy=still();heavy.grain=1;heavy.pressure=1;heavy.speed=.1f;heavy.position=.77f;
+    for(int note:{84,96}) {
+        auto e=std::make_unique<Engine>();e->setParameters(heavy);e->prepare(48000,3);e->noteOn(note,.8f);
+        for(int i=0;i<48000;++i)e->tick();
+        const auto before=e->contactReleases();
+        for(int i=0;i<48000;++i)e->tick();
+        std::cout<<"heavy bow, note "<<note<<": "<<e->contactReleases()-before<<" releases in the second second\n";
+        check(e->contactReleases()-before>200,"contact keeps slipping under a heavy slow bow");
+    }
+
+    auto bent=std::make_unique<Engine>();bent->setParameters(still());bent->prepare(48000,123);
+    bent->setPitchBend(12);bent->noteOn(48,.8f);
+    std::vector<float> x(48000);
+    for(int i=0;i<48000;++i)bent->tick();
+    for(auto& v:x)v=bent->tick().left;
+    const double octave=powerAt(x,261.6256,48000),original=powerAt(x,130.8128,48000);
+    check(octave>1000*original,"pitch bend of twelve semitones plays the octave");
+    bent->setPitchBend(std::numeric_limits<float>::quiet_NaN());
+    for(int i=0;i<48000;++i)bent->tick();
+    for(auto& v:x)v=bent->tick().left;
+    check(powerAt(x,130.8128,48000)>1000*powerAt(x,196.2192,48000),"nonfinite bend returns to the note");
+
+    auto pedal=std::make_unique<Engine>();auto quick=still();quick.release=.05f;
+    pedal->setParameters(quick);pedal->prepare(48000,1);
+    pedal->setSustain(true);pedal->noteOn(60,.8f);pedal->noteOn(64,.8f);pedal->noteOff(60);pedal->noteOff(64);
+    for(int i=0;i<48000;++i)pedal->tick();
+    check(pedal->activeVoices()==2,"sustain pedal holds released notes");
+    pedal->noteOn(67,.8f);pedal->setSustain(false);
+    for(int i=0;i<48000;++i)pedal->tick();
+    check(pedal->activeVoices()==1,"lifting the pedal releases only the notes no longer held");
+    pedal->setSustain(true);pedal->noteOff(67);pedal->allNotesOff();
+    for(int i=0;i<48000;++i)pedal->tick();
+    check(pedal->activeVoices()==0,"all notes off overrides the pedal");
+}
+
 int main() {
-    contactTest();stealTest();
+    contactTest();stealTest();toneTest();outputTest();ensembleTest();
     Parameters p{};p.ensemble=0;p.vibrato=0;p.life=0;p.wildness=0;p.attack=.04f;
     p.grain=0;
     for(int rate:{32000,44100,48000,96000}) for(int note:{36,60,84,96}) {
@@ -132,9 +302,6 @@ int main() {
     auto lowStat=probe(low),highStat=probe(high);
     std::cout<<"pressure low "<<lowStat.diff<<" high "<<highStat.diff<<'\n';
     check(highStat.diff>lowStat.diff*1.04,"pressure increases spectral energy in higher partials");
-    auto c=p;c.body=0;auto v=p;v.body=1;
-    const auto cello=probe(c),violin=probe(v);
-    check(std::abs(cello.diff-violin.diff)>.005,"body morph changes spectrum");
     auto g=p;g.grain=1;g.wildness=.6f;const auto rough=probe(g);
     check(std::abs(rough.diff-probe(p).diff)>.003,"friction changes waveform spectrum");
     auto wide=p;wide.width=1;wide.ensemble=1;auto mono=wide;mono.width=0;

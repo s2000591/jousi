@@ -13,11 +13,11 @@ struct Parameters {
     float wildness = .14f;    // irregular secondary slips
     float life = .45f;
     float vibrato = .25f;
-    float ensemble = .50f;   // second independent player
+    float ensemble = .50f;   // 0 one player, 1 four independent players
     float width = .72f;
     float attack = .65f;     // seconds
     float release = 1.4f;    // seconds
-    float gain = .65f;
+    float gain = .65f;       // linear output level, limiter above the threshold
     // Appended for compatibility with the original aggregate presets.
     float bite = 0.f;        // grip-driven scrape, pressure/speed/position coupling
     float bowChange = 0.f;   // deceleration, unloading and regrip at each turn
@@ -29,6 +29,7 @@ struct Stereo { float left{}, right{}; };
 class Engine {
 public:
     static constexpr std::size_t polyphony = 12;
+    static constexpr int playersPerVoice = 4;
     static constexpr int minNote = 36, maxNote = 96;
     void prepare(double sampleRate, std::uint32_t seed = 0x74617275u) noexcept;
     void reset() noexcept;
@@ -36,54 +37,91 @@ public:
     void noteOn(int midi, float velocity) noexcept;
     void noteOff(int midi) noexcept;
     void allNotesOff() noexcept;
+    // Host controllers. Bend is in semitones (clamped to +-24) and smoothed.
+    // While the pedal is down, noteOff is deferred until it is lifted.
+    void setPitchBend(float semitones) noexcept;
+    void setSustain(bool down) noexcept;
     Stereo tick() noexcept;
     void process(float* left, float* right, std::size_t frames) noexcept;
     std::size_t activeVoices() const noexcept;
     // Lifetime count of stick-to-slip transitions in each voice's first player.
     // Diagnostic for a single audio thread. Cleared on reset / prepare.
     std::uint64_t contactReleases() const noexcept { return releases_; }
+    // Output limiter gain for the latest sample. 1 = untouched, linear output.
+    float limiterGain() const noexcept { return limGain_; }
 
 private:
     static constexpr int partials = 40;
+    static constexpr int lanes = 8;            // independent harmonic recurrences
+    static constexpr int controlInterval = 16; // samples between slow updates
+    static constexpr int weightInterval = 48;  // samples between spectrum updates
+    static constexpr int bodyBands = 5;        // four resonances and a high shelf path
     static constexpr int delaySize = 4096;
+    struct Biquad { float b0{}, b1{}, b2{}, a1{}, a2{}, gain{}; };
+    // Values shared by every player: fixed smoothing coefficients (prepare) and
+    // quantities that follow the smoothed parameters at control rate.
+    struct Shared {
+        float sr{48000};
+        float cMotion{}, cTurn{}, cDrift{}, cContact{}, cRos{}, cSlip{};
+        float cNoiseLow{}, cNoiseHigh{}, cScrape{}, cWaveDC{};
+        float bend{1};
+        // Body: resonance centres, widths and gains, baseline and rising tilt.
+        std::array<float,4> center{}, width{}, gain{};
+        float base{}, tilt{}, tiltHz{1};
+        std::array<Biquad,bodyBands> body{};
+    };
     struct Delay {
         std::array<float,delaySize> data{};
         unsigned write{};
-        float read(float d) const noexcept;
+        float tap(unsigned i, float frac) const noexcept;
         void push(float x) noexcept;
         void clear() noexcept;
     };
     struct Player {
         Delay bridge, nut;
         std::array<float,partials> weights{}, delta{};
+        std::array<float,partials> oscSin{}, oscCos{}, stepSin{}, stepCos{};
+        std::array<std::array<float,2>,bodyBands> bodyState{};
         std::uint32_t rng{1};
         float phase{}, bowPhase{}, vibPhase{}, drift{}, driftTarget{}, contact{}, contactTarget{};
-        float slip{}, slipTarget{}, ros{}, rosTarget{}, waveBridge{}, waveNut{}, waveDC{}, noiseLow{}, noiseMid{};
-        float lastSlip{}, slipPulse{}, pan{}, detune{}, f0{}, vibRate{4.6f};
+        float slip{}, slipTarget{}, ros{}, rosTarget{}, waveBridge{}, waveNut{}, waveDC{}, noiseLow{}, noiseHigh{};
+        float lastSlip{}, slipPulse{}, pan{}, detune{}, f0{}, f0Step{}, vibRate{4.6f};
         float slide{}, releasePulse{}, scrape{}, turnMemory{};
-        bool sticking{}, released{};
-        int refresh{}, activePartials{};
+        float reversal{1}, reversalTarget{1}, pause{}, pauseTarget{}, slipDecay{};
+        float idle{}, adapt{}, lag{};
+        bool sticking{}, released{}, fresh{true};
+        int refresh{}, control{}, activePartials{}, lastCount{};
         void init(std::uint32_t seed, float detuneCents, float p) noexcept;
         float random() noexcept;
-        float tick(float sr, float pitch, float envelope, float velocity, const Parameters&) noexcept;
-        float contactModel(float sr, float pitch, float beta, float force, float bowSpeed, float rough) noexcept;
-        void updateWeights(float sr, float pitch, float beta, float pressure, const Parameters&) noexcept;
+        float tick(const Shared&, float pitch, float envelope, float velocity, const Parameters&) noexcept;
+        float contactModel(const Shared&, float pitch, float beta, float force, float bowSpeed, float rough) noexcept;
+        void updateWeights(const Shared&, float pitch, float beta, float pressure, float velocity, const Parameters&) noexcept;
+        float bodyFilter(const Shared&, float x) noexcept;
+        static void harmonicSeries(float sn, float cs, float* s, float* c) noexcept;
     };
     struct Voice {
-        std::array<Player,2> players{};
+        std::array<Player,playersPerVoice> players{};
         int note{-1};
-        float velocity{}, env{};
-        bool held{};
+        float velocity{}, env{}, pitch{};
+        bool held{}, sustained{};
         std::uint64_t age{};
         Stereo last{};
     };
+    void updateShared() noexcept;
     std::array<Voice,polyphony> voices_{};
     Parameters targets_{}, current_{};
+    Shared shared_{};
     float sr_{48000}, paramCoeff_{.001f};
     std::uint32_t seed_{1};
     std::uint64_t counter_{}, releases_{};
     Stereo stolen_{};
     float stealDecay_{};
-    float dcL_{},dcR_{};
+    float dcL_{},dcR_{},dcCoeff_{};
+    float releaseCoeff_{}, bodyNow_{-1};
+    float bendTarget_{}, bend_{};
+    float limEnv_{}, limGain_{1}, limRelease_{};
+    int limHold_{}, limHoldSamples_{};
+    int control_{};
+    bool sustain_{};
 };
 } // namespace jousi
