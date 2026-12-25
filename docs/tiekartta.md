@@ -44,6 +44,43 @@ tästä listasta, vaan vasta kun projektin omistaja antaa luvan. Valmistunut ty�
 
 ## Ideat ja kokeet (ei toteutuslupaa)
 
+### Epätodelliset jouset ja kevyempi jousisto
+
+Kokeiltavat liu’ut 0–100 %. Nollassa vertailukohtana on kuiva 0.7.0.
+Sävelten alut, pohjasävel ja soittajan painotukset pidetään tunnistettavina.
+Vertaa samalla syötteellä ja tasaa kuunteluvoimakkuus.
+
+- **Lasittuminen.** Anna ylimpien osasävelten jatkaa sointia jousen paineen
+  jo hellittäessä. Aloita oktaaveista (2, 4, 8). Ääriasennossa lyhyt veto
+  jättää lasisen jäljen. Rajaa häntä äänen vaihtuessa.
+- **Kurkkulaulu.** Liikuta kahta leveää korostusta osasävelten yli jousen
+  nopeudella ja paineella. Eri ryhmät avaavat vokaalin eri tahtiin.
+  Säilytä alimmat osasävelet ja rajaa korostusten yhteisvahvistus.
+- **Kimmellys.** Anna soinnun yhteisten yläsävelten nousta hetkeksi esiin.
+  Laske lähekkäiset taajuudet sävelpareista nuottitapahtumissa. Päivitä myös
+  sidonnan ja pedaalin vaihtuessa. Käytä pehmeää taajuusrajaa ja lyhyttä
+  muistia, jotta vibrato ei räpsytä korostusta.
+- **Hajaantuminen.** Jaa saman sävelen soittajille eri osasävelpainotuksia.
+  Perusääni pysyy koossa ja yläkerta kiertää kiinteiden istumapaikkojen
+  kautta. Normalisoi osasävelkohtainen energia ryhmien yli.
+- **Painottomuus.** Lykkää soinnin kirkkainta kohtaa kohti vedon loppua.
+  Koskettimen vapautus voi vielä avata lyhyen, pehmeän yläsävelpilven.
+  Vaienna vanha pilvi uuden harmonian tieltä.
+- **Parvi.** Kasvata jousenvaihtojen, vibraton ja painehuippujen ajallista
+  hajontaa. Vahva yhteinen aksentti kokoaa ryhmän hetkeksi yhteen. Sävelen
+  aloitus pysyy koskettimessa ja liike syntyy pidon aikana.
+
+Ensikoe yhdistää lasittumisen, kimmellyksen ja hajaantumisen. Vertaa
+pitkää kvinttiä, tiheää sointua ja yksiäänistä sidontaa. Kuuntele myös
+monona, säilyykö pohja. Mittaa muutos samoilla puskureilla kuin 0.7.0:ssa.
+
+Kuormakokeessa pidä 16 täyttä soittajaa neljän sävelen soinnulle.
+Muodosta takarivit ryhmäkohtaisista lyhyistä, hitaasti muuttuvista
+viiveistä ja erillisistä sointiväreistä. Vertaa oikeisiin 32 ja 64
+soittajan ajoihin erityisesti yksittäisellä äänellä, jolla kampasuodatus
+ja mekaaninen huojunta paljastuvat. Mittaa CPU ja puskurien ylitykset.
+
+
 - Lähimikitetty vertailuaineisto, jossa jousen nopeus, paine ja paikka tunnetaan
   ([Good-Sounds](https://www.upf.edu/web/mtg/good-sounds), [IWK: The Bowed String](https://iwk.mdw.ac.at/the-bowed-string/)).
   Tällä voisi kalibroida kontaktin ja kohinan, joita nykyinen aineisto ei mittaa.
