@@ -1,0 +1,10 @@
+/build/
+/references/
+__pycache__/
+*.pyc
+*.log
+*.wav
+*.aif
+*.aiff
+*.mp3
+/jousi_tests
