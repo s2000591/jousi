@@ -2,6 +2,13 @@
 
 Uusin merkintä on ensin. Tässä eritellään koodin muutokset, mittaukset ja kuuntelutulkinnat. Versiosta 0.3.0 alkaen kuuntelunäytteet ovat kansiossa `samples/`; sitä vanhemmat olivat erillisessä kuuntelupaketissa.
 
+## 26.12.2026 · 0.13.0 – soitettava Jousi
+
+Painovoiman optimointi, kontrabasson ja alttoviulun taajuusvärit,
+soittotavat, kuusi kokeilua sekä JUCE-standalone ja VST3. 21 uutta
+kuunteluraitaa. Moottorin mittaus ja CTest läpäisty. Windows-laitteiston
+kuuntelu ja 64 soittajan kuormitus jäävät jatkotyöksi.
+
 ## 25.12.2026 · 0.12.0 – orkesteri ja 9 × 6 -matriisi
 
 Stemmajako, ryhmän ajoitus ja intonaatio sekä kuusi kokeellista

@@ -31,6 +31,11 @@ struct Parameters {
     float intonation{}, leader{}, fatigue{}, independence{};
     float gravity{}, memory{}, timeSlip{}, sympathy{}, decayNoise{}, freeze{}, orchestra{};
     float cacophony{};
+    float pizzicato{}, tremolo{}, spiccato{}, mute{}, hairs{}, slide{};
+    float mic{.5f}, distance{}, bass{}, viola{};
+    float sleepwalk{}, contagion{}, ghosts{}, aging{}, horror{}, hysteria{};
+    float quality{1};
+    std::array<float,4> seats{.68f,.227f,-.227f,-.68f};
     float zPressure{}, zSpread{}; // signed routing depths
 };
 struct Stereo { float left{}, right{}; };
@@ -41,7 +46,7 @@ class Engine {
 public:
     static constexpr std::size_t polyphony = 12;
     static constexpr int playersPerVoice = 4;
-    static constexpr int minNote = 36, maxNote = 96;
+    static constexpr int minNote = 28, maxNote = 96;
     void prepare(double sampleRate, std::uint32_t seed = 0x74617275u) noexcept;
     void reset() noexcept;
     // Configure the layout before note-on. Zero desks restores the original panorama.
@@ -101,6 +106,7 @@ private:
         void clear() noexcept;
     };
     struct Player {
+        float hairPulse{}, infection{}, unrest{}, neighborVib{}, neighborPitch{};
         float wander{}, wrongNote{};
         int chair{};
         float fatigueLoad{}, clockScale{1}, follow{}, tuning{}, leaderPhase{};
@@ -140,7 +146,7 @@ private:
         Stereo last{};
         std::array<float,16> common{};
         float time{}, releaseTime{}, accent{};
-        float recall{}, correction{}, correctionGoal{}, seat{}, seatGoal{};
+        float remembered{}, stumble{}, recall{}, correction{}, correctionGoal{}, seat{}, seatGoal{};
         bool damped{};
     };
     struct Mode {
@@ -170,6 +176,12 @@ private:
     };
     std::array<StringMode,16> strings_{};
     float loss_{};
+    Stereo micLow_{};
+    std::array<Stereo,32768> room_{};
+    unsigned roomIndex_{}, roomTail_{};
+    int gestureTimer_{};
+    float sceneTime_{}, lastPitch_{};
+    void spreadGestures() noexcept;
     bool stringsActive_{};
     bool harmonyDirty_{};
     void updateHarmony() noexcept;

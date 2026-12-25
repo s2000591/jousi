@@ -1,8 +1,25 @@
-# Jousi – moottorin mittaukset (0.12.0)
+# Jousi – moottorin mittaukset (0.13.0)
 
 Moottori mitataan samalla työkalulla ja samoilla tunnusluvuilla kuin vertailuäänitteet
 ([reference-analysis.md](reference-analysis.md)). Versioiden 0.2.0 ja 0.3.0 vertailuluvut ovat ajosta 25.12.2026 (Linux, GCC 13,
 Release). Nuottikohtaiset rivit: [engine_metrics.csv](engine_metrics.csv).
+
+## Versio 0.13
+
+26.12.2026, Linux x64, GCC 14 Release. Painovoiman viisi nopeutta
+lasketaan yhteisesti ja pieni askelkulma approksimoidaan.
+Ennen ja jälkeen optimoinnin, 48 kHz, 512 näytettä, 375 puskuria,
+`jousi_bench --orchestra` täysillä asetuksilla ennen uusien efektien lisäystä.
+
+| Soittajia | CPU ennen | CPU jälkeen | Myöhässä ennen → jälkeen |
+|---|---:|---:|---:|
+| 16 | 34,1 % | 23,2 % | 3 → 0 |
+| 32 | 61,8 % | 56,8 % | 3 → 1 |
+| 64 | 114,8 % | 93,1 % | 346 → 63 |
+
+Yksittäisajot vaihtelevat kuormituksen mukaan. Linuxin JUCE-prosessori
+vastasi MIDI-nuottiin (huippu 0,184), palautti arvon 0,35 ja piirsi editorin
+muistiin. CTest 210/210. Äänilaitetta tai fyysistä koskettimistoa ei testattu.
 
 ## Orkesteri
 
@@ -380,7 +397,7 @@ Versiossa 0.2.0 `grain` ei käytännössä lisännyt kohinaa. Kuultu rouheus tul
 
 ## 5. Aaltoputken kontakti
 
-Pelkkä aaltoputken aalto, `grain` 0,95, MIDI 36–96. Vire suhteessa nuottiin ja se, soiko kerros.
+Pelkkä aaltoputken aalto, `grain` 0,95, MIDI 28–96. Vire suhteessa nuottiin ja se, soiko kerros.
 
 | Asetus | 0.2.0 | 0.3.0 |
 |---|---|---|

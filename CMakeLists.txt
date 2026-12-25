@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(Jousi VERSION 0.12.0 LANGUAGES CXX)
+project(Jousi VERSION 0.13.0 LANGUAGES CXX)
 add_library(jousi STATIC src/Engine.cpp)
 target_include_directories(jousi PUBLIC include)
 target_compile_features(jousi PUBLIC cxx_std_17)
@@ -21,4 +21,28 @@ if(BUILD_TESTING)
   add_executable(jousi_tests tests/engine_tests.cpp)
   target_link_libraries(jousi_tests PRIVATE jousi)
   add_test(NAME engine COMMAND jousi_tests)
+endif()
+
+option(JOUSI_INSTRUMENT "Build Jousi standalone and VST3" OFF)
+if(JOUSI_INSTRUMENT)
+  enable_language(C)
+  find_package(JUCE CONFIG QUIET)
+  if(NOT JUCE_FOUND)
+    include(FetchContent)
+    FetchContent_Declare(JUCE URL https://github.com/juce-framework/JUCE/archive/refs/tags/8.0.6.tar.gz)
+    FetchContent_MakeAvailable(JUCE)
+  endif()
+  set_target_properties(jousi PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  juce_add_plugin(JousiInstrument
+    COMPANY_NAME "Vuohi" BUNDLE_ID fi.vuohi.jousi
+    PLUGIN_MANUFACTURER_CODE Vuoh PLUGIN_CODE Jous
+    IS_SYNTH TRUE NEEDS_MIDI_INPUT TRUE
+    FORMATS Standalone VST3 PRODUCT_NAME "Jousi")
+  target_sources(JousiInstrument PRIVATE plugin/Instrument.cpp)
+  target_compile_definitions(JousiInstrument PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
+    JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
+  target_link_libraries(JousiInstrument PRIVATE jousi juce::juce_audio_utils)
+  if(MSVC)
+    target_compile_options(JousiInstrument PRIVATE /utf-8 /bigobj)
+  endif()
 endif()

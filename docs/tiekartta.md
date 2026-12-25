@@ -13,9 +13,7 @@ tästä listasta, vaan vasta kun projektin omistaja antaa luvan. Valmistunut ty�
    tavalla. Etenkin Glass Bridge ja Fraying-parit ovat muuttuneet paljon.
 3. **`main`-haara.** `main` sisältää vain README:n. Työ on haaroissa `dsp/jousi-first-engine` →
    `kehitys/jousi-kontakti` → `kehitys/jousi-kirkkaus` → `kehitys/jousi-sidonta`. Päätettävä, yhdistetäänkö ne mainiin.
-4. **Plugin-kuori** (VST3 ja erillissovellus, JUCE). Päätettävä: nimi ja tunnisteet, käyttöliittymä,
-   käytetäänkö kirjastoa (kaiku, chorus, SafetyChain), mihin mod wheel ja aftertouch kytketään
-   (ehdotus: mod wheel → `vibrato`, aftertouch → `pressure`).
+4. **Soittotesti** Launchkeyllä ja Windowsin VST3-isännässä.
 5. **Lisenssi.**
 6. **Sidonnan kuuntelu (0.4.0).** Vertaa Cello Darkia ja Cello Carrya etenkin C2–G2-vaihdossa.
    Kuuluuko matalassa pitkässä vedossa vielä liian nopea tummuminen tai voimakkuushyppy?

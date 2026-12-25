@@ -4,8 +4,25 @@ Kokeellinen, kokonaan synteettinen jousisoitinpadien moottori. Moottori ei käyt
 kappalegeneraattoria. Tavoitteena on läheltä kuullun jousen rouheus, orgaaninen elävyys sekä viulu- ja
 sellomaisten sointien jatkuva välimuoto.
 
-**Versio 0.12.0** (25.12.2026). Itsenäinen C++17-kirjasto ilman riippuvuuksia. VST3 ja erillissovellus
-puuttuvat vielä, joten moottoria voi toistaiseksi kuunnella vain renderöimällä.
+**Versio 0.13.0** (26.12.2026). Itsenäisen C++17-moottorin lisäksi mukana ovat JUCE 8 -erillissovellus ja VST3.
+
+## Windows x64
+
+GitHub Actionsin Build-työn Jousi-Windows-x64-paketti sisältää erillissovelluksen
+ja koko Jousi.vst3-kansion. Paikallinen käännös Visual Studio 2022:n C++-työkaluilla ja CMake 3.22+:lla
+
+```powershell
+cmake -S . -B instrument -A x64 -DJOUSI_INSTRUMENT=ON
+cmake --build instrument --config Release --parallel 3
+```
+
+Tuotteet löytyvät kansiosta `instrument/JousiInstrument_artefacts/Release`.
+CMake käyttää asennettua JUCEa tai hakee version 8.0.6.
+Erillissovelluksessa valitse ääni- ja MIDI-laitteet asetuksista.
+MIDI-painike oppii seuraavan CC-viestin, uusi painallus poistaa sidoksen.
+Lukko suojaa sivun arvonnalta. Vedä lavan pisteitä vaakasuunnassa.
+XY-kenttä ohjaa valittua suodinta. Tarkkuus pienentää osasävelmäärää.
+[Uudet sointisäädöt](docs/moottori.md#soittotavat) · [Mittaukset](docs/mittaukset.md#versio-013)
 
 ## Orkesteri ja matriisi
 
@@ -174,7 +191,7 @@ python tools/make_samples.py build/jousi_render samples
 auto engine = std::make_unique<jousi::Engine>();   // noin 1,6 Mt
 engine->setParameters(jousi::presets[4].parameters);
 engine->prepare(48000.0);                           // 32–96 kHz
-engine->noteOn(60, 0.8f);                           // MIDI 36–96
+engine->noteOn(60, 0.8f);                           // MIDI 28–96
 engine->process(left, right, frames);
 ```
 

@@ -1,4 +1,4 @@
-# Jousi – moottorin nykytila (0.12.0)
+# Jousi – moottorin nykytila (0.13.0)
 
 Tämä tiedosto kuvaa, miten moottori toimii **nyt**. Kun koodi muuttuu, tämä päivitetään samassa
 muutoksessa. Miksi asiat päätyivät näin, lukee [kehityspäiväkirjassa](DEVLOG.md). Mittaukset ovat
@@ -7,6 +7,26 @@ tiedostossa [mittaukset.md](mittaukset.md).
 Koodi: [`include/jousi/Engine.hpp`](../include/jousi/Engine.hpp), [`src/Engine.cpp`](../src/Engine.cpp),
 presetit [`include/jousi/Presets.hpp`](../include/jousi/Presets.hpp).
 
+## Soittotavat
+
+Bass ja viola painottavat kielimallin säteilyä mitattujen oktaavikaistojen mukaan.
+Stemmajako käyttää näitä värejä automaattisesti. Pizzicato muuttaa aluketta,
+vaimenemista ja yläpäätä. Tremolo ja spiccato moduloivat voimakkuutta
+jousen nopeuden tahdissa, mute tummentaa ja hairs lisää lyhyitä kitkapulsseja.
+Slide pidentää legatoa ja lisää kitkaa siirtymään. Mic siirtää kuuntelupaikkaa,
+distance vaimentaa yläpäätä ja tuo varhaisia heijastuksia.
+
+Sleepwalk palaa ajoittain kohti edellistä säveltä. Contagion välittää vibratoa
+ja virettä vasemmalta naapurilta, hysteria välittää levottomuutta neljän
+stereosektorin kautta. Ghosts kierrättää vaimenevaa 323 ms stereokaikua.
+Aging lisää Patinaa ja vaimennusta 14 sekunnissa, horror kasvattaa vibratoa,
+tallapainotusta ja Kakofoniaa.
+
+JUCE-kuori käyttää yhtä soittajaryhmää säveltä kohti. Laiteviiveen lisäksi
+suodinpolun viive on aina 31 näytettä. Presetit lataavat moottorin lähtöarvot.
+Isännän tallennustila sisältää parametrit, CC-sidokset ja lukot. Quality
+rajoittaa osasävelmäärän 12–40:een tai koppamallissa 12–80:een.
+
 ## Orkesteri
 
 Kaikki uudet Parameters-säätimet toimivat välillä 0–1 ja alkavat nollasta.
@@ -14,7 +34,7 @@ Orchestra jakaa sävelet korkeusjärjestyksessä kontrabasson, sellon,
 alttoviulun ja viulun paikoille. Ryhmät ovat yhteisen kielimallin
 muunnelmia. Runko, jousen nopeus, kosketuskohta, syvyys ja panorointi
 liukuvat tehtävän vaihtuessa. Yksittäisen äänen paikka määräytyy rekisteristä.
-MIDI-alue on 36–96. Ääniä ei tuplata oktaaveihin.
+MIDI-alue on 28–96. Ääniä ei tuplata oktaaveihin.
 
 - intonation lähentää intervalleja puhtaisiin suhteisiin alimman pohjassa olevan sävelen mukaan.
 - leader ohjaa saman sävelen soittajien jousenvaihtoja ensimmäisen soittajan mukaan ja porrastaa alukkeita.
@@ -395,7 +415,7 @@ Kaikki paitsi `attack` ja `release` ovat välillä 0–1 ja tasoitetaan noin 35 
 jousi::Engine engine;                    // noin 1,6 Mt, varaa kerran (esim. make_unique)
 engine.setParameters(params);            // ennen prepare-kutsua arvot tulevat heti voimaan
 engine.prepare(sampleRate);              // 32–96 kHz
-engine.noteOn(60, 0.8f);                 // MIDI 36–96, velocity 0–1
+engine.noteOn(60, 0.8f);                 // MIDI 28–96, velocity 0–1
 engine.setPitchBend(2.0f);               // puolisävelaskelia, ±24, tasoitettu
 engine.setSustain(true);                 // pedaali: noteOff odottaa, kunnes pedaali nousee
 engine.process(left, right, frames);     // tai tick()

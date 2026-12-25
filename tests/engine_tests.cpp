@@ -626,6 +626,34 @@ int main() {
             }),"orchestra control changes output within range");
         }
     }
+    {
+        auto instrument=[](Parameters p) {
+            Performance play;
+            p.attack=.03f;
+            p.ensemble=1;
+            play.prepare(48000,91,p,0,1,false,true);
+            play.noteOn(28,.7f);
+            play.noteOn(55,.8f);
+            std::vector<float> audio(24000);
+            play.process(audio.data(),nullptr,12000);
+            play.legato(55,59,.8f);
+            play.process(audio.data()+12000,nullptr,12000);
+            return audio;
+        };
+        Parameters p;
+        const auto dry=instrument(p);
+        for(auto f:{&Parameters::pizzicato,&Parameters::tremolo,&Parameters::spiccato,
+                    &Parameters::mute,&Parameters::hairs,&Parameters::slide,&Parameters::mic,
+                    &Parameters::distance,&Parameters::bass,&Parameters::viola,&Parameters::ghosts,
+                    &Parameters::aging,&Parameters::horror,&Parameters::hysteria,&Parameters::contagion}) {
+            Parameters wet=p;
+            wet.*f=1;
+            const auto audio=instrument(wet);
+            check(audio!=dry && std::all_of(audio.begin(),audio.end(),[](float x){
+                return std::abs(x)<=1;
+            }),"new control changes tone safely");
+        }
+    }
     std::cout<<checks-failures<<"/"<<checks<<" checks passed\n";
     return failures?EXIT_FAILURE:EXIT_SUCCESS;
 }

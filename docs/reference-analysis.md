@@ -54,3 +54,22 @@ Python-skripti tarvitsee numpy ja scipy sekä ffmpeg/ffprobe. Haku käyttää st
 - [Good-Sounds](https://www.upf.edu/web/mtg/good-sounds): bow velocity / bridge position -metadata, hyviä ja tarkoituksellisesti huonoja ääniä. Alkuperäinen CC BY-NC 4.0; uudempaan CC BY -julkaisuun on viite [DOI](https://doi.org/10.34810/data2314), tarkista varsinainen sisältö ja lisenssi. Ei tässä vaiheessa käytetty.
 - [The Bowed String / IWK](https://iwk.mdw.ac.at/the-bowed-string/): mitatut kielivoimat ja robotin jousiparametrit, [Zenodo data](https://zenodo.org/records/17749111). Hyödyllinen seuraavassa fysikaalisen bow-contact-kerroksen kalibroinnissa; tässä ensimmäinen normalisoitujen arvojen kokeilumalli.
 - [UNSW: articulation and vibrato](https://phys.unsw.edu.au/jw/violinarticulation.html): tasto/ponticello-spektri ja rungon vaikutus vibraton sointiin. Käytetty suunnittelun laadullisena taustana, ei ladattuja näytteitä.
+
+
+## Alttoviulu ja kontrabasso 26.12.2026
+
+[Iowan yliopiston MIS](https://theremin.music.uiowa.edu/MIS.html).
+Aja projektin juuresta `python tools/section_samples.py` ja
+`python tools/section_analysis.py`. 32 erillistä ff-ääntä, kahdeksan
+jokaista soitin- ja soittotapayhdistelmää kohti. Arco-ottojen
+oktaavikaistojen mediaanit suhteessa kunkin oton voimakkaimpaan kaistaan.
+
+| Soitin | 60 Hz | 120 Hz | 240 Hz | 480 Hz | 960 Hz | 1920 Hz | 3840 Hz |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Alttoviulu | −62,6 | −56,2 | −1,5 | −0,7 | −6,8 | −8,2 | −20,5 |
+| Kontrabasso | −6,6 | 0 | −12,5 | −13,3 | −22,0 | −33,0 | −47,1 |
+
+Pizzicaton viimeinen −20 dB ylitys oli alukkeesta laskettuna 0,12 ja
+0,50 s. Mittaus sisältää sävelkorkeuden, jousen ja tilan vaikutuksen.
+Näiden perusteella sovitettiin väljät spektripainot ja näppäilyn vaippa.
+Erillistä kopan impulssivastetta ei mitattu.

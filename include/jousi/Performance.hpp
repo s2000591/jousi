@@ -34,6 +34,7 @@ public:
         model_ = model >= 0 && model < modelCount() ? model : -1;
         sweep_ = std::isfinite(sweepSeconds) && sweepSeconds > 0 ? rate_*sweepSeconds : 0;
         dry_.fill({});
+        fadeIn_=1;
         setFilterTargets(p);
         controls_ = target_;
         pressureMod_ = spreadMod_ = 0;
@@ -64,6 +65,20 @@ public:
     static const char* modelName(int i) { return detail::ZPlane::cube(i).name; }
     int latency() const noexcept { return model_ < 0 ? 0 : detail::ZPlane::latency(); }
 
+    void setBend(float value) noexcept {
+        bend_=std::isfinite(value) ? value : 0;
+        for(int i=0;i<count_;++i) engines_[i].setPitchBend(tuning(i));
+    }
+    void setPerformer(bool enabled) noexcept {
+        if(enabled!=performer_) { allNotesOff(); performer_=enabled; }
+    }
+    // A prepared stereo insert keeps its latency when the model changes.
+    void selectFilter(int index) noexcept {
+        if(model_<0 || index<0 || index>=modelCount() || index==model_) return;
+        model_=index;
+        for(auto& f:filters_) { f.reset(); f.setMode(index); }
+        fadeIn_=0;
+    }
     void setParameters(Parameters p) noexcept {
         setFilterTargets(p);
         base_=p;
@@ -146,7 +161,8 @@ public:
         auto& delayed = dry_[frame % dry_.size()];
         const Stereo dry = delayed;
         delayed = input;
-        const float wet = std::clamp(controls_.mix+offsets_[Mix],0.f,1.f);
+        fadeIn_=std::min(1.f,fadeIn_+100.f/rate_);
+        const float wet = fadeIn_*std::clamp(controls_.mix+offsets_[Mix],0.f,1.f);
         auto channel = [wet](detail::ZPlane& filter, float sample, float clean) {
             const float colored = filter.process(sample);
             return clean*(1-wet) + wet*std::clamp(colored,-1.f,1.f);
@@ -240,6 +256,7 @@ private:
     detail::ZPlane filters_[2];
     std::array<Stereo,detail::ZPlane::latency()> dry_{};
     int model_{-1};
+    float fadeIn_{1};
     double sweep_{};
 
     void setFilterTargets(const Parameters& p) noexcept {
