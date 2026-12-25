@@ -63,7 +63,8 @@ arvioitavaksi. Tarkista erityisesti sävelvaihdot, suuren hypyn liuku ja matalan
 **Kuuntelu.** Lisäsimme [kaksi vertailuparia](mittaukset.md#kuuntelunäytteet) kansioon `samples/`,
 jotta sävelten sidontaa ja rungon painotusta voi arvioida samoilla otoilla myös ilman erillistä soitinta.
 Chopin-parissa vaihtuu sellon asetus. Walton-parissa voi verrata alkuperäistä esitystä sen pohjalta
-ohjattuun synteesiin. Poikkeuksena mukana on 30 sekunnin ote alkuperäisäänitteestä (`Walton-A.mp3`).
+ohjattuun synteesiin. Poikkeuksena mukana oli 30 sekunnin ote alkuperäisäänitteestä (`Walton-A.mp3`).
+Ote poistettiin samana päivänä omistajan päätöksellä; repossa on vain Jousen oma versio (`Walton-B.mp3`).
 Moottori ei lue näitä tiedostoja. Muutos koskee vain kuuntelunäytteitä ja dokumentaatiota.
 
 ## 25.12.2026 · 0.3.0 – sointi vertailuäänitteiden mukaan, lineaarinen lähtö, neljä soittajaa
