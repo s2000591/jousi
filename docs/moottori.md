@@ -1,4 +1,4 @@
-# Jousi – moottorin nykytila (0.8.0)
+# Jousi – moottorin nykytila (0.9.0)
 
 Tämä tiedosto kuvaa, miten moottori toimii **nyt**. Kun koodi muuttuu, tämä päivitetään samassa
 muutoksessa. Miksi asiat päätyivät näin, lukee [kehityspäiväkirjassa](DEVLOG.md). Mittaukset ovat
@@ -6,6 +6,19 @@ tiedostossa [mittaukset.md](mittaukset.md).
 
 Koodi: [`include/jousi/Engine.hpp`](../include/jousi/Engine.hpp), [`src/Engine.cpp`](../src/Engine.cpp),
 presetit [`include/jousi/Presets.hpp`](../include/jousi/Presets.hpp).
+
+## Patina
+
+`Parameters::patina` on pehmennetty jatkuva säädin. Nolla ohittaa käsittelyn.
+Kosketin ja soittajan numero määräävät toistettavasti nauhan lähtövaiheen,
+ensimmäisen 250 ms:n voimakkuuspoikkeaman sekä alipäästön (950–3250 Hz).
+Legatossa sama veto jatkuu seuraavalle korkeudelle. Ohjausjaksolla laskettu
+huojunta seuraa myös jousen liikettä ja kasvaa säätimen neliössä.
+Soittajan summa pehmenee amplitudin mukaan ennen panorointia. Myös
+koppamallin heräte tummuu. Erillistä nauhakohinaa tai nauhan pituusrajaa ei ole.
+
+Kirjaston Z-plane-mallit käsitellään kuunteluvertailussa stereosumman jälkeen
+erillisellä ohjelmalla. Jousi ei tarvitse Kirjastoa.
 
 ## Sointivärit
 

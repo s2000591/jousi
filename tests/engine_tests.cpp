@@ -520,7 +520,7 @@ int main() {
         Parameters dry=presets[4].parameters;
         auto reference=render(dry,true);
         for (auto field : {&Parameters::glass,&Parameters::throat,&Parameters::shimmer,
-                           &Parameters::scatter,&Parameters::floatiness,&Parameters::swarm,&Parameters::rear}) {
+                           &Parameters::scatter,&Parameters::floatiness,&Parameters::swarm,&Parameters::rear,&Parameters::patina}) {
             auto wet=dry;
             wet.*field=1;
             const auto audio=render(wet,true);

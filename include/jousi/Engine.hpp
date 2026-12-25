@@ -26,6 +26,7 @@ struct Parameters {
     float resonance = 0.f;  // measured modal cello body after the voices; 0 keeps the formant model
     float glass{}, throat{}, shimmer{}, scatter{}, floatiness{}, swarm{};
     float rear{}; // shared virtual back rows in Performance
+    float patina{}; // tape wear, 0 = bypass
 };
 struct Stereo { float left{}, right{}; };
 
@@ -94,6 +95,7 @@ private:
         void clear() noexcept;
     };
     struct Player {
+        float wear{}, onset{}, wow{}, tapeLow{}, tapeAir{}, tapeCoeff{};
         Delay bridge, nut;
         std::array<float,partials> weights{}, delta{}, quadrature{}, quadDelta{};
         bool rotate{}, shiftingPhase{};

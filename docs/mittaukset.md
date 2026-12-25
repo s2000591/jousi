@@ -1,8 +1,24 @@
-# Jousi – moottorin mittaukset (0.8.0)
+# Jousi – moottorin mittaukset (0.9.0)
 
 Moottori mitataan samalla työkalulla ja samoilla tunnusluvuilla kuin vertailuäänitteet
 ([reference-analysis.md](reference-analysis.md)). Versioiden 0.2.0 ja 0.3.0 vertailuluvut ovat ajosta 25.12.2026 (Linux, GCC 13,
 Release). Nuottikohtaiset rivit: [engine_metrics.csv](engine_metrics.csv).
+
+## Patina
+
+25.12.2026, 48 kHz, preset 4, lava käytössä. FFmpeg ebur128 ennen tasausta.
+
+| Koe | Puhdas | 52 % | 100 % |
+|---|---:|---:|---:|
+| tools/fraasi.txt, soittaja | −24,3 LUFS | −26,0 LUFS | −27,3 LUFS |
+| Neljä sointua | −16,2 LUFS | −18,0 LUFS | −19,3 LUFS |
+
+Sointukoe käytti asetuksia `--chords --stage --tail 6 --set attack=.58 --set release=.9 --set ensemble=1`.
+Nolla-asennon WAV oli tavulleen sama kuin 0.8:n vertailuraita J08-12.
+Kuunteluversiot tasattiin raitakohtaisesti noin −23 LUFS:iin. Lyhyissä
+melodiaotteissa täyden Patinan huojunta erottui selvästi. Puoliväli ja
+Kirjaston Magneettinauha yhdessä kuulostivat pehmeämmiltä.
+Tämän version erillistä Patinan CPU-kustannusta ei mitattu.
 
 ## Sointivärit ja takarivit
 

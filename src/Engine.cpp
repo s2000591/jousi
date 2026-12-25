@@ -330,9 +330,15 @@ float Engine::Player::tick(const Shared& sh,float pitch,float env,float velocity
         pauseTarget=width*width/(width*width+motion*motion);
         vibPhase=wrap(vibPhase+n*vibRate*(1+.08f*drift+.28f*freedom*pan)/sr);
         const float vibratoDepth=p.vibrato*(5.f+19.f*p.vibrato)*std::min(1.f,env*2.f);
+        float wowCents=0;
+        if(p.patina>0) {
+            wow=wrap(wow+n*(.28f+.24f*wear+.045f*contact)/sr);
+            wowCents=p.patina*p.patina*(17.f*std::sin(tau*wow+.68f*drift)
+                +7.f*std::sin(tau*bowPhase)+3.f*std::sin(tau*(vibPhase+wow)));
+        }
         const float cents=detune*p.ensemble+vibratoDepth*std::sin(tau*vibPhase)
             +8.f*life*drift+4.f*p.wildness*slip
-            +freedom*(15.f*std::sin(tau*bowPhase)+11.f*contact);
+            +freedom*(15.f*std::sin(tau*bowPhase)+11.f*contact)+wowCents;
         const float target=pitch*sh.bend*std::exp2(cents/1200.f);
         if(fresh) {f0=target;reversal=reversalTarget;pause=pauseTarget;fresh=false;}
         f0Step=(target-f0)/n;
@@ -446,6 +452,15 @@ float Engine::Player::tick(const Shared& sh,float pitch,float env,float velocity
     if(p.resonance>1.e-6f) layers=mix(layers,rawLayerLevel*raw,p.resonance);
     // The cello body passes less of the noise band; even out the knob across the morph.
     const float tone=tonal*(1-.10f*p.grain)+layerLevel*mix(1.9f,1.f,p.body)*layers;
+    if(p.patina>0) {
+        tapeLow=smooth(tapeLow,tone,tapeCoeff);
+        tapeAir=smooth(tapeAir,air,tapeCoeff);
+        air=mix(air,tapeAir,p.patina);
+        const float worn=mix(tone,tapeLow,p.patina);
+        const float driveAmount=p.patina*(.45f+.55f*p.patina);
+        const float saturated=worn*(1+.35f*driveAmount)/(1+driveAmount*std::abs(worn));
+        return saturated*turnDip*(.75f+.25f*p.speed);
+    }
     return tone*turnDip*(.75f+.25f*p.speed);
 }
 
@@ -527,7 +542,7 @@ void Engine::setParameters(Parameters p) noexcept {
     p.depth=unit(p.depth,0.f);p.focus=unit(p.focus);p.resonance=unit(p.resonance,0.f);
     p.glass=unit(p.glass,0); p.throat=unit(p.throat,0);
     p.shimmer=unit(p.shimmer,0); p.scatter=unit(p.scatter,0);
-    p.floatiness=unit(p.floatiness,0); p.swarm=unit(p.swarm,0);
+    p.floatiness=unit(p.floatiness,0); p.swarm=unit(p.swarm,0); p.patina=unit(p.patina,0);
     targets_=p;
 }
 void Engine::setPitchBend(float semitones) noexcept {bendTarget_=safeRange(semitones,-24.f,24.f,0.f);}
@@ -607,6 +622,16 @@ void Engine::noteOn(int midi,float velocity) noexcept {
     v->players[1].init(scrambled(s^0x9e3779b9u),2.8f+4.f*a,panBase[1]+.10f*(b-.5f));
     v->players[2].init(scrambled(s^0x85ebca6bu),-6.5f-3.f*b,panBase[2]+.16f*(c-.5f));
     v->players[3].init(scrambled(s^0xc2b2ae35u),8.0f+3.5f*c,panBase[3]+.16f*(a-.5f));
+    // Each key recalls the same tape, independent of voice allocation.
+    for(int i=0;i<playersPerVoice;++i) {
+        auto& player=v->players[i];
+        const auto key=scrambled(unsigned(midi)*257u+unsigned(i)+1u);
+        player.wear=float(key&255u)/255.f;
+        player.onset=.65f+float((key>>8)&255u)/340.f;
+        player.wow=float(key>>16)/65536.f;
+        player.tapeLow=player.tapeAir=0;
+        player.tapeCoeff=1-std::exp(-tau*(950.f+2300.f*player.wear)/sr_);
+    }
     if (desks_) {
         // Each desk occupies a contiguous arc. Interleave voice slots within each
         // player's region so the first four simultaneous notes span that region.
@@ -682,7 +707,7 @@ Stereo Engine::tick() noexcept {
     JOUSI_SMOOTH(ensemble);JOUSI_SMOOTH(width);JOUSI_SMOOTH(attack);JOUSI_SMOOTH(release);JOUSI_SMOOTH(gain);
     JOUSI_SMOOTH(bite);JOUSI_SMOOTH(bowChange);
     JOUSI_SMOOTH(glass);JOUSI_SMOOTH(throat);JOUSI_SMOOTH(shimmer);
-    JOUSI_SMOOTH(scatter);JOUSI_SMOOTH(floatiness);JOUSI_SMOOTH(swarm);
+    JOUSI_SMOOTH(scatter);JOUSI_SMOOTH(floatiness);JOUSI_SMOOTH(swarm);JOUSI_SMOOTH(patina);
     JOUSI_SMOOTH(depth);JOUSI_SMOOTH(focus);JOUSI_SMOOTH(resonance);
 #undef JOUSI_SMOOTH
     if(control_<=0){control_=controlInterval;updateShared();}
@@ -734,8 +759,9 @@ Stereo Engine::tick() noexcept {
             gl[i]=share[i]*std::sqrt(.5f*(1-pan));
             gr[i]=share[i]*std::sqrt(.5f*(1+pan));
             const float a=player.tick(shared_,v.pitch,env,v.velocity,current_)*gain;
-            v.last.left+=a*gl[i];v.last.right+=a*gr[i];
-            if(modal){const float h=player.air*gain;air.left+=h*gl[i];air.right+=h*gr[i];}
+            const float start=mix(1.f,player.onset,current_.patina*unit(1-v.time*4.f));
+            v.last.left+=a*start*gl[i];v.last.right+=a*start*gr[i];
+            if(modal){const float h=player.air*gain*start;air.left+=h*gl[i];air.right+=h*gr[i];}
         }
         out.left+=v.last.left;out.right+=v.last.right;
         releases_+=v.players[0].released;

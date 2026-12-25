@@ -2,6 +2,15 @@
 
 Uusin merkintä on ensin. Tässä eritellään koodin muutokset, mittaukset ja kuuntelutulkinnat. Versiosta 0.3.0 alkaen kuuntelunäytteet ovat kansiossa `samples/`; sitä vanhemmat olivat erillisessä kuuntelupaketissa.
 
+## 25.12.2026 · 0.9.0 – Patina
+
+Omistajan hyväksymä nauhasointi sai yhden säätimen. Kosketinkohtainen
+aluke ja soittajakohtainen huojunta erottavat sen koko summan suodatuksesta.
+CTest 146/146, measure_engine.py ajettu. Koekuunteluun tehtiin yhteensä
+22 melodia- ja sointuraitaa, mukana Kirjaston seitsemän uutta XY-mallia.
+[Vertailu](mittaukset.md#patina). Käyttöliittymä ja suotimien mahdollinen
+integrointi instrumenttiin jäävät avoimiksi.
+
 ## 25.12.2026 · 0.8.0 – kuusi sointiväriä ja takarivit
 
 Omistaja hyväksyi kaikki kuusi sointikokeilua ja kevyen takarivin.

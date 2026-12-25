@@ -4,8 +4,16 @@ Kokeellinen, kokonaan synteettinen jousisoitinpadien moottori. Moottori ei käyt
 kappalegeneraattoria. Tavoitteena on läheltä kuullun jousen rouheus, orgaaninen elävyys sekä viulu- ja
 sellomaisten sointien jatkuva välimuoto.
 
-**Versio 0.8.0** (25.12.2026). Itsenäinen C++17-kirjasto ilman riippuvuuksia. VST3 ja erillissovellus
+**Versio 0.9.0** (25.12.2026). Itsenäinen C++17-kirjasto ilman riippuvuuksia. VST3 ja erillissovellus
 puuttuvat vielä, joten moottoria voi toistaiseksi kuunnella vain renderöimällä.
+
+## Patina
+
+`build/jousi_render nauha.wav --preset 4 --chords --set patina=.52`
+
+Patina (0–1) vie jouset kohti vanhaa nauhakoskettimistoa. Kokeile ensin
+puoliväliä ja kuuntele sitten täyttä huojuntaa pitkällä soinnulla.
+[Toiminta](docs/moottori.md#patina) · [Vertailu](docs/mittaukset.md#patina)
 
 ## Kuusi sointiväriä ja virtuaaliset takarivit
 

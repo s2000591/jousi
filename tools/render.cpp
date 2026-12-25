@@ -38,6 +38,7 @@ static bool setField(Parameters& p,const std::string& key,float v) {
         {"shimmer",&Parameters::shimmer},{"scatter",&Parameters::scatter},
         {"floatiness",&Parameters::floatiness},{"swarm",&Parameters::swarm},
         {"rear",&Parameters::rear},
+        {"patina",&Parameters::patina},
         {"depth",&Parameters::depth},{"focus",&Parameters::focus},{"resonance",&Parameters::resonance},
     };
     for(const auto& f:fields) if(key==f.name){p.*(f.member)=v;return true;}
