@@ -4,7 +4,7 @@ Kokeellinen, kokonaan synteettinen jousisoitinpadien moottori. Ei PCM-näytteit�
 kappalegeneraattoria. Tavoitteena on läheltä kuullun jousen rouheus, orgaaninen elävyys sekä viulu- ja
 sellomaisten sointien jatkuva välimuoto.
 
-**Versio 0.3.0** (25.12.2026). Itsenäinen C++17-kirjasto ilman riippuvuuksia. VST3 ja erillissovellus
+**Versio 0.4.0** (25.12.2026). Itsenäinen C++17-kirjasto ilman riippuvuuksia. VST3 ja erillissovellus
 puuttuvat vielä, joten moottoria voi toistaiseksi kuunnella vain renderöimällä.
 
 ## Kuuntele
@@ -14,6 +14,12 @@ puuttuvat vielä, joten moottoria voi toistaiseksi kuunnella vain renderöimäll
 [lasi](samples/jousi-lasi.mp3)
 
 Näytteiden sisältö ja tekotapa: [docs/mittaukset.md](docs/mittaukset.md#kuuntelunäytteet).
+
+## Mitä 0.4.0 toi
+
+- **Cello Dark** ja **Cello Carry** ovat kaksi sooloselloasetusta. Kokeile samaa matalaa C:tä molemmilla. Säädä rungon vaikutusta parametrilla `depth` ja matalien resonanssien painotusta parametrilla `focus`.
+- **`legato(from, to, velocity)`** siirtää jo soivan äänen toiselle sävelelle. Sormi vaihtuu ja jousi jatkaa samaa vetoa. Tavallinen `noteOn` käynnistää edelleen uuden äänen.
+- Yllä olevat viisi kuuntelunäytettä ovat versiosta 0.3.0. Uuden parin voi renderöidä [mittausohjeella](docs/mittaukset.md#soolosellon-vertailu).
 
 ## Mitä 0.3.0 toi
 
@@ -34,8 +40,8 @@ Viritys on tehty mittauksilla, ei vielä korvalla. Tarkemmin: [kehityspäiväkir
 - Sävelkorkeuteen lukittu harmoninen synteesi (enintään 40 osasäveltä), epälineaarinen
   jousikontaktin aaltoputki ja kitkakohina.
 - Säätimet: runko (sello–viulu), jousen paine, nopeus ja paikka, rouheus, epävakaus, elämä, vibrato,
-  ensemble, leveys, alku, loppu, taso, kitkan ote ja jousenvaihto.
-- Yhdeksän presetiä: [`include/jousi/Presets.hpp`](include/jousi/Presets.hpp).
+  ensemble, leveys, alku, loppu, taso, kitkan ote, jousenvaihto sekä sellon rungon syvyys ja painotus.
+- Yksitoista presetiä tiedostossa [`include/jousi/Presets.hpp`](include/jousi/Presets.hpp).
 - Ei muistinvarausta, lukkoja eikä I/O:ta `prepare`-kutsun jälkeen. Ei viivettä.
 
 Kaavat, parametrit ja rajat: [docs/moottori.md](docs/moottori.md).
@@ -54,7 +60,7 @@ Ilman CMakea:
 g++ -std=c++17 -O3 -Iinclude src/Engine.cpp tests/engine_tests.cpp -o jousi_tests && ./jousi_tests
 ```
 
-Testit (83 tarkistusta) ajetaan myös GitHub Actionsissa Linuxilla ja Windowsilla.
+Testit (112 tarkistusta) ajetaan myös GitHub Actionsissa Linuxilla ja Windowsilla.
 
 ## Renderöinti ja mittaus
 

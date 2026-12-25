@@ -70,6 +70,7 @@ float Engine::Player::random() noexcept {
 void Engine::Player::init(std::uint32_t s,float cents,float p) noexcept {
     // All storage is embedded; no heap allocation on note-on.
     bridge.clear();nut.clear();weights.fill(0);delta.fill(0);rng=s?s:1;
+    quadrature.fill(0);quadDelta.fill(0);rotate=shiftingPhase=false;
     for(auto& state:bodyState) state={};
     phase=.5f+.5f*random();bowPhase=.5f+.35f*random();vibPhase=.5f+.5f*random();
     drift=driftTarget=0;contact=contactTarget=0;slip=slipTarget=0;ros=rosTarget=0;
@@ -156,19 +157,30 @@ void Engine::Player::updateWeights(const Shared& sh,float pitch,float beta,float
         -mix(.51f,.85f,p.body)*(velocity-.6f)
         +.72f*(.45f-p.position)
         +mix(.30f,.50f,p.body)*(.46f-pressure));
+    // A soft stroke radiates less treble on the bass strings. Fade by
+    // sounding pitch, so a bend does not abruptly change the register.
+    const float depth=p.depth*(1-p.body);
+    const float low=depth*unit((290.f-pitch)/160.f);
+    const float slope=exponent+depth*.31f+low*(.36f-.41f*velocity);
+    // Let the middle strings retain some upper harmonics as the
+    // fundamental crosses a strong body peak. Ease into the high register.
+    const float presence=depth*(.93f*peak(pitch,196.f,61.f)-.44f*unit((pitch-236.f)/60.f))
+                          *unit((pitch-115.f)/55.f);
     const float rollHz=mix(5500.f,9500.f,p.position);
     // k^-exponent is multiplicative: twelve pow calls for the primes, products for the rest.
     std::array<float,partials+1> power{};
     power[1]=1;
     for(int k=2;k<=count;++k) {
         const int f=smallestFactor[std::size_t(k)];
-        power[std::size_t(k)]=f==k ? std::pow(float(k),-exponent) : power[std::size_t(f)]*power[std::size_t(k/f)];
+        power[std::size_t(k)]=f==k ? std::pow(float(k),-slope) : power[std::size_t(f)]*power[std::size_t(k/f)];
     }
     // sin(k*pi*beta) for the bow-position comb, by rotation.
     const float combSin=std::sin(pi*beta),combCos=std::cos(pi*beta);
     float cs=combSin,cc=combCos;
     float total=0;
-    std::array<float,partials> next{};
+    std::array<float,partials> next{}, quad{};
+    const bool phaseActive=depth>1.e-6f;
+    const bool updatePhase=phaseActive||rotate;
     for(int i=0;i<count;++i) {
         const float k=float(i+1),f=k*pitch;
         const float comb=.28f+.72f*std::abs(cs);
@@ -178,15 +190,40 @@ void Engine::Player::updateWeights(const Shared& sh,float pitch,float beta,float
         // Narrow peaks vary with pitch/vibrato as harmonics move across them.
         float radiation=sh.base+sh.tilt*f*f/(f*f+sh.tiltHz*sh.tiltHz);
         for(int b=0;b<4;++b) radiation+=sh.gain[b]*peak(f,sh.center[b],sh.width[b]);
+        if(low>0) {
+            // Fixed frequencies, not harmonic numbers. Normalize with the
+            // remaining partials before adding a short, shared body tail.
+            const float bottom=peak(f,131.f,22.f);
+            const float chest=peak(f,197.f,24.f);
+            const float support=peak(f,390.f,54.f)+.7f*peak(f,578.f,70.f);
+            radiation+=low*(mix(3.9f,.12f,p.focus)*bottom
+                         +mix(.15f,6.1f,p.focus)*chest+1.6f*support);
+        }
+        radiation*=1+presence*unit((f-540.f)/385.f);
         const float r=f/rollHz;
         const float roll=1.f/(1.f+r*r);
         const float fade=unit((.46f*sr-f)/(.035f*sr));
         next[std::size_t(i)]=source*radiation*roll*fade;
         total+=next[std::size_t(i)]*next[std::size_t(i)];
+        if(phaseActive) {
+            // Unit-length complex rotation. Partial phases turn by different
+            // amounts across body modes, instead of lining up at each slip.
+            // Interpolate both components, including when a partial retires.
+            const float r1=(f-155.f)/64.f,r2=(f-410.f)/94.f,r3=(f-950.f)/230.f;
+            const float t=depth*(2.5f*r1/(1+r1*r1)-2.9f*r2/(1+r2*r2)+2.1f*r3/(1+r3*r3));
+            const float u=next[i]/(1+t*t);
+            next[i]=u*(1-t*t);
+            quad[i]=u*2*t;
+        }
     }
     const float scale=.72f/std::sqrt(std::max(total,.001f));
     // Preserve fading-out partials while crossing Nyquist limit, sample-by-sample.
     for(int i=0;i<partials;++i) delta[i]=(next[i]*scale-weights[i])/weightInterval;
+    if(updatePhase) {
+        for(int i=0;i<partials;++i) quadDelta[i]=(quad[i]*scale-quadrature[i])/weightInterval;
+    }
+    shiftingPhase=rotate&&!phaseActive;
+    rotate=phaseActive;
     // Partials above both the old and the new count are silent and stay untouched.
     const int needed=std::max(count,lastCount);
     activePartials=std::min(partials,(needed+lanes-1)/lanes*lanes);
@@ -308,6 +345,12 @@ float Engine::Player::tick(const Shared& sh,float pitch,float env,float velocity
         weights[i]=w;
         product[i]=w*turned;
     }
+    if(rotate||shiftingPhase) {
+        for(int i=0;i<activePartials;++i) {
+            quadrature[i]+=quadDelta[i];
+            product[i]+=quadrature[i]*oscCos[i];
+        }
+    }
     // Four running sums each: a fixed order of additions on every compiler.
     float e0=0,e1=0,e2=0,e3=0,u0=0,u1=0,u2=0,u3=0;
     for(int i=0;i<activePartials;i+=4) {
@@ -350,9 +393,30 @@ float Engine::Player::tick(const Shared& sh,float pitch,float env,float velocity
     return tone*turnDip*(.75f+.25f*p.speed);
 }
 
+// Parallel bandpass modes keep a short phase-dependent memory between
+// fingers. Coefficients stay fixed during automation. Only the mix changes.
+Stereo Engine::Mode::tick(Stereo x) noexcept {
+    const auto channel=[&](float in,float& first,float& second) {
+        const float u=in*b0, y=u+first;
+        first=second-a1*y;
+        second=-u-a2*y;
+        if(std::abs(first)+std::abs(second)<1.e-23f) first=second=0;
+        return y;
+    };
+    return {channel(x.left,z1.left,z2.left),channel(x.right,z1.right,z2.right)};
+}
+
 void Engine::prepare(double rate,std::uint32_t seed) noexcept {
     sr_=std::isfinite(rate)?std::clamp(float(rate),32000.f,96000.f):48000.f;
     seed_=seed?seed:1;paramCoeff_=coeff(sr_,.035f);
+    velocityCoeff_=coeff(sr_,.060f);
+    constexpr float centers[]={131.f,197.f,390.f};
+    constexpr float widths[]={12.f,16.f,30.f};
+    for(std::size_t i=0;i<modes_.size();++i) {
+        const float w=tau*centers[i]/sr_;
+        const float alpha=std::sin(w)*widths[i]/(2*centers[i]);
+        modes_[i]={-2*std::cos(w)/(1+alpha),(1-alpha)/(1+alpha),alpha/(1+alpha)};
+    }
     stealDecay_=1-coeff(sr_,.0018f);
     dcCoeff_=coeff(sr_,.045f);
     limRelease_=coeff(sr_,.150f);limHoldSamples_=int(.050f*sr_);
@@ -365,6 +429,7 @@ void Engine::prepare(double rate,std::uint32_t seed) noexcept {
 }
 void Engine::reset() noexcept {
     for(auto& v:voices_) {v.note=-1;v.held=v.sustained=false;v.env=0;v.age=0;}
+    for(auto& m:modes_) m.z1=m.z2={};
     stolen_={};releases_=0;
     current_=targets_;counter_=0;dcL_=dcR_=0;
     bend_=bendTarget_;limEnv_=0;limGain_=1;limHold_=0;
@@ -377,6 +442,7 @@ void Engine::setParameters(Parameters p) noexcept {
     p.ensemble=unit(p.ensemble);p.width=unit(p.width);p.gain=unit(p.gain);
     p.attack=safeRange(p.attack,.015f,12.f,.65f);p.release=safeRange(p.release,.03f,18.f,1.4f);
     p.bite=unit(p.bite,0.f);p.bowChange=unit(p.bowChange,0.f);
+    p.depth=unit(p.depth,0.f);p.focus=unit(p.focus);
     targets_=p;
 }
 void Engine::setPitchBend(float semitones) noexcept {bendTarget_=safeRange(semitones,-24.f,24.f,0.f);}
@@ -431,6 +497,7 @@ void Engine::noteOn(int midi,float velocity) noexcept {
     }
     v->last={};
     v->note=midi;v->pitch=hz(midi);v->velocity=unit(velocity);v->env=0;v->held=true;v->sustained=false;v->age=++counter_;
+    v->targetPitch=v->pitch;v->targetVelocity=v->velocity;v->shiftLeft=0;
     const auto s=scrambled(seed_^std::uint32_t(v->age)^std::uint32_t(midi*173));
     // Four desks: detune in cents at full ensemble, and a seat in the panorama.
     const float a=float((s>>8)&255)/255.f,b=float((s>>16)&255)/255.f,c=float(s>>24)/255.f;
@@ -438,6 +505,24 @@ void Engine::noteOn(int midi,float velocity) noexcept {
     v->players[1].init(scrambled(s^0x9e3779b9u),2.8f+4.f*a,panBase[1]+.10f*(b-.5f));
     v->players[2].init(scrambled(s^0x85ebca6bu),-6.5f-3.f*b,panBase[2]+.16f*(c-.5f));
     v->players[3].init(scrambled(s^0xc2b2ae35u),8.0f+3.5f*c,panBase[3]+.16f*(a-.5f));
+}
+bool Engine::legato(int from,int to,float velocity) noexcept {
+    if(from<minNote||from>maxNote||to<minNote||to>maxNote
+       ||!std::isfinite(velocity)||velocity<=0) return false;
+    Voice* v=nullptr;
+    for(auto& a:voices_) {
+        if(a.note==from && a.held && !a.sustained && (!v||a.age>v->age)) v=&a;
+    }
+    if(!v) return false;
+    // Keep bow, waveguide, vibrato and envelope running. Larger intervals
+    // suggest crossing a string, so avoid an extended pitch sweep.
+    v->note=to;
+    v->age=++counter_;
+    v->targetVelocity=unit(velocity);
+    v->targetPitch=hz(to);
+    v->shiftLeft=int(sr_*(std::abs(to-from)<=4 ? .018f : .005f));
+    v->pitchStep=(v->targetPitch-v->pitch)/float(v->shiftLeft);
+    return true;
 }
 void Engine::noteOff(int midi) noexcept {
     for(auto& v:voices_) if(v.note==midi&&v.held) {
@@ -455,6 +540,7 @@ Stereo Engine::tick() noexcept {
     JOUSI_SMOOTH(grain);JOUSI_SMOOTH(wildness);JOUSI_SMOOTH(life);JOUSI_SMOOTH(vibrato);
     JOUSI_SMOOTH(ensemble);JOUSI_SMOOTH(width);JOUSI_SMOOTH(attack);JOUSI_SMOOTH(release);JOUSI_SMOOTH(gain);
     JOUSI_SMOOTH(bite);JOUSI_SMOOTH(bowChange);
+    JOUSI_SMOOTH(depth);JOUSI_SMOOTH(focus);
 #undef JOUSI_SMOOTH
     if(control_<=0){control_=controlInterval;updateShared();}
     --control_;
@@ -472,6 +558,14 @@ Stereo Engine::tick() noexcept {
     const float attackStep=1/(sr_*current_.attack);
     for(auto& v:voices_) {
         if(v.note<0)continue;
+        if(v.shiftLeft>0) {
+            v.pitch+=v.pitchStep;
+            if(--v.shiftLeft==0) v.pitch=v.targetPitch;
+        }
+        if(v.velocity!=v.targetVelocity) {
+            v.velocity=smooth(v.velocity,v.targetVelocity,velocityCoeff_);
+            if(std::abs(v.targetVelocity-v.velocity)<.00025f) v.velocity=v.targetVelocity;
+        }
         if(v.held)v.env=std::min(1.f,v.env+attackStep);
         else {v.env*=1-releaseCoeff_;if(v.env<.00008f){v.note=-1;v.env=0;continue;}}
         const float env=v.env*v.env*(3-2*v.env); // click-free, S-shaped swell
@@ -489,6 +583,20 @@ Stereo Engine::tick() noexcept {
         }
         out.left+=v.last.left;out.right+=v.last.right;
         releases_+=v.players[0].released;
+    }
+    const float depth=current_.depth*(1-current_.body);
+    if(depth>1.e-6f) {
+        const float f=current_.focus;
+        const float gains[]={.14f*(1-f),.14f*f,.08f};
+        Stereo tail{};
+        for(std::size_t i=0;i<modes_.size();++i) {
+            const auto m=modes_[i].tick(out);
+            tail.left+=m.left*gains[i];tail.right+=m.right*gains[i];
+        }
+        out.left+=depth*(tail.left-.05f*out.left);
+        out.right+=depth*(tail.right-.05f*out.right);
+    } else {
+        for(auto& m:modes_) m.z1=m.z2={};
     }
     dcL_=smooth(dcL_,out.left,dcCoeff_);dcR_=smooth(dcR_,out.right,dcCoeff_);
     out.left-=dcL_;out.right-=dcR_;

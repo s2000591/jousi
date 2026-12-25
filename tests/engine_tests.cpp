@@ -282,7 +282,70 @@ void ensembleTest() {
     check(pedal->activeVoices()==0,"all notes off overrides the pedal");
 }
 
+void celloTest() {
+    auto e=std::make_unique<Engine>();
+    auto p=presets[9].parameters;
+    p.attack=.06f;p.release=.08f;
+    e->setParameters(p);
+    for(int sr:{32000,48000,96000}) {
+        e->prepare(sr,123);
+        check(!e->legato(43,50,.7f),"legato requires an active key");
+        e->noteOn(43,.7f);e->process(nullptr,nullptr,sr/5);
+        check(!e->legato(43,97,.7f)&&!e->legato(43,50,0.f)&&
+              !e->legato(43,50,std::numeric_limits<float>::quiet_NaN()),
+              "bad legato input leaves source intact");
+        check(e->legato(43,45,.8f)&&e->activeVoices()==1,"transfer a held key");
+        e->noteOff(43);
+        double energy=0;
+        for(int i=0;i<sr/50;++i) {
+            const auto v=e->tick();energy+=v.left*v.left;
+        }
+        check(energy/(sr/50)>.0001,"linked stroke has no second attack from silence");
+        e->process(nullptr,nullptr,sr/4);
+        check(e->activeVoices()==1,"noteOff on previous key leaves destination alive");
+        e->setSustain(true);e->noteOff(45);
+        check(!e->legato(45,48,.65f),"pedal-only note is not a depressed finger");
+        e->setSustain(false);e->process(nullptr,nullptr,sr/3);
+        check(e->activeVoices()==0,"destination releases normally");
+        e->noteOn(36,.8f);e->process(nullptr,nullptr,sr/4);
+        e->reset();
+        auto s=e->tick();check(s.left==0&&s.right==0,"reset clears shared body modes");
+    }
+    // Project a long, steady C2 onto the second and third harmonics.
+    auto ratio=[&](float focus) {
+        p.focus=focus;p.grain=p.vibrato=p.life=p.wildness=0;
+        e->setParameters(p);e->prepare(48000,123);e->noteOn(36,.62f);
+        e->process(nullptr,nullptr,24000);
+        double a=0,b=0,c=0,d=0;
+        for(int i=0;i<24000;++i) {
+            const auto s=e->tick();
+            const double t=6.283185307179586*65.4063913*i/48000.;
+            a+=s.left*std::cos(2*t);b+=s.left*std::sin(2*t);
+            c+=s.left*std::cos(3*t);d+=s.left*std::sin(3*t);
+        }
+        return (a*a+b*b)/(c*c+d*d+1e-20);
+    };
+    check(ratio(.04f)>2 && ratio(.96f)<.5,"C2 body focus selects H2 or H3");
+    p.depth=0;
+    check(ratio(.04f)==ratio(.96f),"zero depth bypasses focus");
+    e->reset();e->noteOn(36,.7f);e->noteOn(50,.7f);
+    bool ok=true;
+    int key=36;
+    for(int i=0;i<60000;++i) {
+        if(i%257==0) {
+            int to=key==36 ? 96 : 36;
+            ok&=e->legato(key,to,.9f);key=to;
+            p.depth=key==36?1.f:0.f;p.focus=1-p.focus;
+            e->setParameters(p);
+        }
+        const auto v=e->tick();
+        ok&=std::isfinite(v.left)&&std::abs(v.left)<.98f;
+    }
+    check(ok&&e->activeVoices()==2,"rapid transfers and mode automation preserve second key");
+}
+
 int main() {
+    celloTest();
     contactTest();stealTest();toneTest();outputTest();ensembleTest();
     Parameters p{};p.ensemble=0;p.vibrato=0;p.life=0;p.wildness=0;p.attack=.04f;
     p.grain=0;

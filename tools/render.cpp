@@ -24,6 +24,7 @@ static bool setField(Parameters& p,const std::string& key,float v) {
         {"life",&Parameters::life},{"vibrato",&Parameters::vibrato},{"ensemble",&Parameters::ensemble},
         {"width",&Parameters::width},{"attack",&Parameters::attack},{"release",&Parameters::release},
         {"gain",&Parameters::gain},{"bite",&Parameters::bite},{"bowChange",&Parameters::bowChange},
+        {"depth",&Parameters::depth},{"focus",&Parameters::focus},
     };
     for(const auto& f:fields) if(key==f.name){p.*(f.member)=v;return true;}
     return false;

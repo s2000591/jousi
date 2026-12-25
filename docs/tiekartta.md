@@ -9,14 +9,16 @@ tästä listasta, vaan vasta kun projektin omistaja antaa luvan. Valmistunut ty�
 1. **Kuuntelu ja 0.3.0:n hyväksyntä.** Viritys on tehty mittauksilla. Kuuntelukysymykset ovat
    [DEVLOG.md](DEVLOG.md):n 0.3.0-merkinnässä. Vastausten mukaan säädetään velocityn kerrointa,
    `grain`-tasoa ja ensemblen leveyttä.
-2. **Presetien viimeistely korvalla.** Arvot ovat 0.1.0:sta ja 0.2.0:sta, ja moottori lukee ne nyt eri
+2. **Presetien viimeistely korvalla.** Yhdeksän ensimmäisen asetuksen arvot ovat 0.1.0:sta ja 0.2.0:sta, ja moottori lukee ne nyt eri
    tavalla. Etenkin Glass Bridge ja Fraying-parit ovat muuttuneet paljon.
 3. **`main`-haara.** `main` sisältää vain README:n. Työ on haaroissa `dsp/jousi-first-engine` →
-   `kehitys/jousi-kontakti` → `kehitys/jousi-kirkkaus`. Päätettävä, yhdistetäänkö ne mainiin.
+   `kehitys/jousi-kontakti` → `kehitys/jousi-kirkkaus` → `kehitys/jousi-sidonta`. Päätettävä, yhdistetäänkö ne mainiin.
 4. **Plugin-kuori** (VST3 ja erillissovellus, JUCE). Päätettävä: nimi ja tunnisteet, käyttöliittymä,
    käytetäänkö kirjastoa (kaiku, chorus, SafetyChain), mihin mod wheel ja aftertouch kytketään
    (ehdotus: mod wheel → `vibrato`, aftertouch → `pressure`).
 5. **Lisenssi.**
+6. **Sidonnan kuuntelu (0.4.0).** Vertaa Cello Darkia ja Cello Carrya etenkin C2–G2-vaihdossa.
+   Kuuluuko matalassa pitkässä vedossa vielä liian nopea tummuminen tai voimakkuushyppy?
 
 ## Moottorin tunnetut puutteet
 
@@ -40,6 +42,9 @@ tästä listasta, vaan vasta kun projektin omistaja antaa luvan. Valmistunut ty�
 - Jousen suunnan etumerkki ja hartsin hitaampi muisti (0.2.0:n avoin koe).
 - Sympaattinen resonanssi kielten välillä.
 - Jousikarvojen määrä tai kontaktin leveys omana säätimenään.
+- Soittajan säädöt sidonnalle, vibraton viiveelle ja aksenteille. Äänettömillä ohjauskoskettimilla
+  voisi pyytää uuden vedon tai painottaa seuraavaa säveltä. Ohjausten erottelu soivista äänistä
+  sekä mahdollinen ennakointi kuuluvat tulevan MIDI-tulkinnan suunnitteluun.
 - MPE: nuottikohtainen paine ja paikka.
 - Pizzicato, tremolo, col legno.
 

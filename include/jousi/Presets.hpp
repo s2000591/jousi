@@ -5,11 +5,11 @@
 
 namespace jousi {
 struct Preset { std::string_view name; Parameters parameters; };
-// Values are unchanged since 0.1.0 / 0.2.0. The engine of 0.3.0 reads them
-// differently: brighter and velocity sensitive, grain audible, ensemble up to
-// four players. They are starting points measured in docs/mittaukset.md,
+// First nine presets retain their 0.1.0 / 0.2.0 values. Since 0.3.0 they sound
+// brighter and velocity sensitive, with audible grain and an ensemble up to
+// four players. The two solo presets below are listening tests,
 // not yet finished by ear.
-inline constexpr std::array<Preset,9> presets{{
+inline constexpr std::array<Preset,11> presets{{
     // body, pressure, speed, position, grain, wildness, life, vibrato,
     // ensemble, width, attack seconds, release seconds, gain
     {"Rosin Close", {.12f,.58f,.39f,.48f,.65f,.24f,.47f,.18f,.15f,.27f,.16f,.60f,.70f}},
@@ -22,5 +22,8 @@ inline constexpr std::array<Preset,9> presets{{
     // A/B matches for Rosin Close and Fraying Hair. Only bite and bowChange differ.
     {"Rosin Contact", {.12f,.58f,.39f,.48f,.65f,.24f,.47f,.18f,.15f,.27f,.16f,.60f,.70f,.85f,.80f}},
     {"Fraying Contact", {.28f,.84f,.22f,.77f,.95f,.84f,.78f,.15f,.42f,.64f,.35f,1.50f,.56f,.85f,.80f}},
+    // Matched solo strokes. Only the balance of the low body modes changes.
+    {"Cello Dark", {0.f,.44f,.46f,.28f,.22f,.12f,.53f,.68f,0.f,0.f,.15f,.46f,.65f,.72f,.4f,1.f,.04f}},
+    {"Cello Carry", {0.f,.44f,.46f,.28f,.22f,.12f,.53f,.68f,0.f,0.f,.15f,.46f,.65f,.72f,.4f,1.f,.96f}},
 }};
 } // namespace jousi
