@@ -56,8 +56,9 @@ kohinaa mitattavasti.
 
 - Linux, GCC 13.3, Release: 83/83. AddressSanitizer ja UndefinedBehaviorSanitizer: 83/83, ei löydöksiä.
 - GitHub Actions: Ubuntu (GCC) ja Windows (MSVC), molemmat läpi.
-- Ohjausvälin (16 näytettä) taajuudelta 3 kHz ja sen kerrannaisilta ei löytynyt ylimääräistä ääntä
-  (taso sama tai alempi kuin viereisillä taajuuksilla), myös täydellä vibratolla ja `wildness`-arvolla 1.
+- Ohjausvälin (16 näytettä) taajuudelta 3 kHz ja sen kerrannaisilta ei löytynyt erottuvaa ylimääräistä
+  ääntä: taso oli enintään 5 dB viereisiä taajuuksia korkeampi (kolme nuottia, neljä asetusta, myös
+  täysi vibrato ja `wildness` 1), mikä mahtuu kohinan hajontaan.
 - Isäntäohjelmassa ei ole testattu. Plugin-käärettä ei ole.
 
 ### Kuuntelu
