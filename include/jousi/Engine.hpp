@@ -24,6 +24,8 @@ struct Parameters {
     float depth = 0.f;       // additional low body response, fades towards violin
     float focus = .5f;      // balance of the lower and upper body modes
     float resonance = 0.f;  // measured modal cello body after the voices; 0 keeps the formant model
+    float glass{}, throat{}, shimmer{}, scatter{}, floatiness{}, swarm{};
+    float rear{}; // shared virtual back rows in Performance
 };
 struct Stereo { float left{}, right{}; };
 
@@ -73,6 +75,8 @@ private:
     // quantities that follow the smoothed parameters at control rate.
     struct Shared {
         float sr{48000};
+        const std::array<float,16>* common{};
+        float bloom{}, freeBow{}, driftPhase{};
         float cMotion{}, cTurn{}, cDrift{}, cContact{}, cRos{}, cSlip{};
         float cNoiseLow{}, cNoiseHigh{}, cScrape{}, cWaveDC{};
         float bend{1};
@@ -122,6 +126,9 @@ private:
         bool held{}, sustained{};
         std::uint64_t age{};
         Stereo last{};
+        std::array<float,16> common{};
+        float time{}, releaseTime{}, accent{};
+        bool damped{};
     };
     struct Mode {
         float a1{}, a2{}, b0{};
@@ -144,6 +151,8 @@ private:
     Stereo airLow_{};
     float airCoeff_{};
     float velocityCoeff_{};
+    bool harmonyDirty_{};
+    void updateHarmony() noexcept;
     void updateShared() noexcept;
     std::array<Voice,polyphony> voices_{};
     Parameters targets_{}, current_{};

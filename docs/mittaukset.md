@@ -1,8 +1,43 @@
-# Jousi – moottorin mittaukset (0.7.0)
+# Jousi – moottorin mittaukset (0.8.0)
 
 Moottori mitataan samalla työkalulla ja samoilla tunnusluvuilla kuin vertailuäänitteet
 ([reference-analysis.md](reference-analysis.md)). Versioiden 0.2.0 ja 0.3.0 vertailuluvut ovat ajosta 25.12.2026 (Linux, GCC 13,
 Release). Nuottikohtaiset rivit: [engine_metrics.csv](engine_metrics.csv).
+
+## Sointivärit ja takarivit
+
+Linux, AMD EPYC 9V74, GCC 14.2 Release, 48 kHz, yksi säie.
+`build/jousi_bench --rows` lämmittää moottoria sekunnin ja mittaa neljä sekuntia
+pitkää sointua 48, 55, 60, 64. Kaksi ajoa, CPU-aika prosentteina yhden ytimen
+reaaliaikabudjetista ja seinäkellolla mitatut puskurin aikarajan ylitykset.
+Pilviympäristön muu kuorma voi vaikuttaa. Katedraali käyttää omaa rear-arvoaan 0,75.
+
+| Kokoonpano | 128 CPU % | Ylitykset / 1500 | 512 CPU % | Ylitykset / 375 |
+|---|---:|---:|---:|---:|
+| 16 | 16,6 / 18,1 | 4 / 5 | 17,6 / 18,2 | 0 / 0 |
+| 16 ja takarivit | 18,0 / 18,3 | 11 / 11 | 17,6 / 16,9 | 0 / 0 |
+| 32 | 36,1 / 37,3 | 28 / 28 | 37,1 / 36,3 | 4 / 2 |
+| 64 | 73,8 / 74,4 | 105 / 121 | 72,9 / 73,1 | 26 / 18 |
+| Katedraali | 19,8 / 17,5 | 15 / 2 | 17,2 / 16,8 | 1 / 0 |
+
+Kuuntelun 19 sekunnin Silk Tasto -kokeessa kanavakorrelaatio oli 16 soittajalla
+0,756 ja takariveillä 0,586. Monosumman (L+R)/2 teho suhteessa kanavien
+keskitehoon oli −0,57 ja −1,01 dB. Tämä mittaa koko tiedostoa.
+
+Presetit 13–18 samalla melodia- ja sointusyötteellä. Lisää 14:lle, 17:lle ja
+18:lle kumpaankin komentoon `--surge .78`. Säätimien erilliskokeissa
+käytä sointukomentoa presetillä 4 ja yhtä kenttää kerrallaan
+(esimerkiksi `--set shimmer=1`). Rivitestissä vaihda desks arvoksi 1, 2 ja 4.
+Lisää yhden ryhmän takarivikokeeseen `--set rear=1`.
+
+```sh
+build/jousi_render soinnut.wav --preset 13 --chords --stage --tail 6 --set attack=.58 --set release=.9 --set ensemble=1
+build/jousi_render melodia.wav --preset 13 --score tools/fraasi.txt --performer --tail 6 --stage --set attack=.105 --set release=.39
+build/jousi_render rivit.wav --preset 1 --stage --set ensemble=1 --notes 48,55,60,64 --hold 13 --tail 6 --set attack=2.6 --set release=4 --desks 1
+```
+
+Äänet tasattiin FFmpeg ebur128 -mittauksen mukaan vakiovahvistuksella
+noin −23 LUFS:iin. Viimeiset 150 ms häivytettiin ennen 320 kbit/s MP3-pakkausta.
 
 ## Lava ja vyöry
 

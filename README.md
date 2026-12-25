@@ -4,8 +4,23 @@ Kokeellinen, kokonaan synteettinen jousisoitinpadien moottori. Moottori ei käyt
 kappalegeneraattoria. Tavoitteena on läheltä kuullun jousen rouheus, orgaaninen elävyys sekä viulu- ja
 sellomaisten sointien jatkuva välimuoto.
 
-**Versio 0.7.0** (25.12.2026). Itsenäinen C++17-kirjasto ilman riippuvuuksia. VST3 ja erillissovellus
+**Versio 0.8.0** (25.12.2026). Itsenäinen C++17-kirjasto ilman riippuvuuksia. VST3 ja erillissovellus
 puuttuvat vielä, joten moottoria voi toistaiseksi kuunnella vain renderöimällä.
+
+## Kuusi sointiväriä ja virtuaaliset takarivit
+
+Presetit 13–18 ovat Jäätynyt katedraali, Hylätty avaruusasema, Kuolleiden kuoro,
+Hyönteisparvi, Meri Titanilla ja Epävakaa todellisuus. Kokeile samaa ääntä
+soinnuilla ja [omalla sellofraasilla](tools/fraasi.txt).
+
+```sh
+build/jousi_render soinnut.wav --preset 13 --chords --stage --tail 6
+build/jousi_render melodia.wav --preset 15 --score tools/fraasi.txt --performer --tail 6
+build/jousi_render sointi.wav --preset 4 --chords --set shimmer=0.8 --set rear=0.7
+build/jousi_bench --rows
+```
+
+[Ohjaimet](docs/moottori.md#sointivärit) · [Kuuntelukokeet ja kuormitus](docs/mittaukset.md#sointivärit-ja-takarivit)
 
 ## Lava ja vyöry
 
@@ -70,11 +85,11 @@ Viritys on tehty mittauksilla, ei vielä korvalla. Tarkemmin: [kehityspäiväkir
 ## Moottori lyhyesti
 
 - 12 äänen polyfonia, 1–4 virtuaalista soittajaa jokaiselle äänelle.
-- Sävelkorkeuteen lukittu harmoninen synteesi (enintään 40 osasäveltä), epälineaarinen
+- Sävelkorkeuteen lukittu harmoninen synteesi (40 osasäveltä, mitatulla rungolla enintään 80), epälineaarinen
   jousikontaktin aaltoputki ja kitkakohina.
 - Säätimet: runko (sello–viulu), jousen paine, nopeus ja paikka, rouheus, epävakaus, elämä, vibrato,
   ensemble, leveys, alku, loppu, taso, kitkan ote, jousenvaihto sekä sellon rungon syvyys ja painotus.
-- Kolmetoista presetiä tiedostossa [`include/jousi/Presets.hpp`](include/jousi/Presets.hpp).
+- Yhdeksäntoista presetiä tiedostossa [`include/jousi/Presets.hpp`](include/jousi/Presets.hpp).
 - Ei muistinvarausta, lukkoja eikä I/O:ta `prepare`-kutsun jälkeen. Ei viivettä.
 
 Kaavat, parametrit ja rajat: [docs/moottori.md](docs/moottori.md).

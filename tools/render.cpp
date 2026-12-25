@@ -34,6 +34,10 @@ static bool setField(Parameters& p,const std::string& key,float v) {
         {"life",&Parameters::life},{"vibrato",&Parameters::vibrato},{"ensemble",&Parameters::ensemble},
         {"width",&Parameters::width},{"attack",&Parameters::attack},{"release",&Parameters::release},
         {"gain",&Parameters::gain},{"bite",&Parameters::bite},{"bowChange",&Parameters::bowChange},
+        {"glass",&Parameters::glass},{"throat",&Parameters::throat},
+        {"shimmer",&Parameters::shimmer},{"scatter",&Parameters::scatter},
+        {"floatiness",&Parameters::floatiness},{"swarm",&Parameters::swarm},
+        {"rear",&Parameters::rear},
         {"depth",&Parameters::depth},{"focus",&Parameters::focus},{"resonance",&Parameters::resonance},
     };
     for(const auto& f:fields) if(key==f.name){p.*(f.member)=v;return true;}
@@ -50,6 +54,7 @@ int main(int argc,char** argv) {
     bool performer=false, stage=false;
     float surge=0;
     std::string score;
+    bool chords=false;
     for(int i=2;i<argc;++i) {
         const std::string a=argv[i];
         auto next=[&]()->const char*{if(i+1>=argc){std::fprintf(stderr,"missing value for %s\n",a.c_str());std::exit(2);}return argv[++i];};
@@ -70,6 +75,7 @@ int main(int argc,char** argv) {
         else if(a=="--performer") performer=true;
         else if(a=="--stage") stage=true;
         else if(a=="--surge") surge=float(std::atof(next()));
+        else if(a=="--chords") chords=true;
         else if(a=="--score") score=next();
         else if(a=="--bend") bend=float(std::atof(next()));
         else if(a=="--seed") seed=std::uint32_t(std::strtoul(next(),nullptr,10));
@@ -99,10 +105,26 @@ int main(int argc,char** argv) {
         if(line.empty()){std::fprintf(stderr,"no notes in %s\n",score.c_str());return 2;}
         hold=float(line.back().end);
     }
+    if(chords && !score.empty()) return 2;
+    if(chords) hold=16;
     const std::size_t holdFrames=std::size_t(hold*float(sr)),total=holdFrames+std::size_t(tail*float(sr));
     const std::size_t gap=std::size_t(stagger*float(sr));
     std::vector<float> l(total),r(total);
     std::size_t done=0,nextNote=0;
+    if(chords) {
+        // Interval, major seventh, minor triad with octave doubling, close cluster.
+        const int keys[][4]={{48,55,0,0},{48,55,59,64},{48,55,60,63},{48,55,62,63}};
+        for (;done<total;++done) {
+            if (done<=holdFrames && done%(4*sr)==0) {
+                engine->allNotesOff();
+                if (done<holdFrames)
+                    for (int key:keys[done/(4*sr)]) if (key) engine->noteOn(key,vel);
+            }
+            const auto frame=engine->tick();
+            l[done]=frame.left;
+            r[done]=frame.right;
+        }
+    }
     if(!line.empty()) {
         // One line: slur while the notes touch, new stroke after a rest.
         std::size_t note=0,dyn=0;int sounding=-1;double until=0;

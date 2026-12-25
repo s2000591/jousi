@@ -1,5 +1,5 @@
 #pragma once
-#include "Engine.hpp"
+#include "BackRows.hpp"
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -15,6 +15,7 @@ public:
         engines_ = std::make_unique<Engine[]>(count_);
         rate_ = std::isfinite(rate) ? std::clamp(float(rate), 32000.f, 96000.f) : 48000.f;
         base_ = p;
+        rows_.prepare(rate_,p.rear);
         performer_ = performer;
         stage_ = stage;
         surge_ = std::isfinite(surge) ? std::clamp(surge, 0.f, 1.f) : 0.f;
@@ -28,6 +29,15 @@ public:
             engines_[i].setPitchBend(tuning(i));
             engines_[i].prepare(rate_, seed + 0x9e3779b9u*i);
         }
+    }
+
+    void setParameters(Parameters p) noexcept {
+        base_=p;
+        rows_.setAmount(p.rear);
+        for (int i=0; i<count_; ++i) engines_[i].setParameters(parameters(i));
+    }
+    void setSustain(bool down) noexcept {
+        for (int i=0; i<count_; ++i) engines_[i].setSustain(down);
     }
 
     // In performer mode overlapping keys form a single last-note-priority line.
@@ -95,7 +105,7 @@ public:
         }
         ++age_;
         ++clock_;
-        return {mix.left/count_, mix.right/count_};
+        return rows_.tick({mix.left/count_, mix.right/count_});
     }
     void process(float* left, float* right, std::size_t frames) noexcept {
         for (std::size_t i = 0; i < frames; ++i) {
@@ -168,6 +178,7 @@ private:
     }
     std::unique_ptr<Engine[]> engines_;
     Parameters base_{};
+    BackRows rows_;
     int count_{}, note_{-1};
     std::uint64_t age_{};
     float rate_{48000}, velocity_{}, lift_{};

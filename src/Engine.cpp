@@ -206,6 +206,9 @@ void Engine::Player::updateWeights(const Shared& sh,float pitch,float beta,float
     float cs=combSin,cc=combCos;
     float total=0;
     std::array<float,partials> next{}, quad{};
+    const float vowel=unit(.5f+.33f*std::sin(tau*bowPhase)+.55f*(pressure-.5f)+.22f*(p.speed-.5f));
+    const float angle=tau*sh.driftPhase+pan*2.7f;
+    const float side=std::sin(angle), front=std::cos(angle);
     const bool phaseActive=depth>1.e-6f;
     const bool updatePhase=phaseActive||rotate;
     for(int i=0;i<count;++i) {
@@ -213,7 +216,20 @@ void Engine::Player::updateWeights(const Shared& sh,float pitch,float beta,float
         const float comb=.28f+.72f*std::abs(cs);
         const float turned=cs*combCos+cc*combSin;
         cc=cc*combCos-cs*combSin;cs=turned;
-        const float source=power[std::size_t(i+1)]*comb;
+        float source=power[std::size_t(i+1)]*comb;
+        if (i > 0) {
+            const bool octave=i==1 || i==3 || i==7 || i==15;
+            source*=mix(1.f,octave ? 1.f+.85f*k : .18f,p.glass);
+            if (p.throat>0) {
+                const float mouth=peak(f,320+520*vowel,88)+1.4f*peak(f,2280-1090*vowel,145);
+                source*=mix(1.f,.17f+7.f*mouth,p.throat);
+            }
+            if (i<16 && p.shimmer>0)
+                source*=1.f+p.shimmer*(*sh.common)[i]*(3.2f+.25f*k)*(1.f+.52f*side);
+            const float sectors[]={side,front,-side,-front};
+            source*=std::sqrt(1.f+.98f*p.scatter*sectors[i%4]);
+            source*=mix(1.f,.17f+sh.bloom*std::min(5.f,.65f*k),p.floatiness);
+        }
         // Narrow peaks vary with pitch/vibrato as harmonics move across them.
         float radiation=sh.base+sh.tilt*f*f/(f*f+sh.tiltHz*sh.tiltHz);
         for(int b=0;b<4;++b) radiation+=sh.gain[b]*peak(f,sh.center[b],sh.width[b]);
@@ -303,7 +319,8 @@ float Engine::Player::tick(const Shared& sh,float pitch,float env,float velocity
         const float n=float(controlInterval);
         // A finite conceptual bow repeatedly changes direction. Timing is distinct
         // per player and moves slowly with speed; reversal has a short pressure dip.
-        bowPhase=wrap(bowPhase+n*(.085f+.16f*p.speed)*(1+.08f*drift)/sr);
+        const float freedom=p.swarm*sh.freeBow;
+        bowPhase=wrap(bowPhase+n*(.085f+.16f*p.speed)*(1+.08f*drift+.56f*freedom*pan)/sr);
         const float motion=std::abs(std::cos(tau*bowPhase));
         reversalTarget=std::pow(motion,.35f);
         // Model speed magnitude. A narrow slowdown precedes a slower pressure
@@ -311,10 +328,11 @@ float Engine::Player::tick(const Shared& sh,float pitch,float env,float velocity
         // a one-sided regrip, distinct from the incoming stroke.
         const float width=.035f+.032f*p.speed;
         pauseTarget=width*width/(width*width+motion*motion);
-        vibPhase=wrap(vibPhase+n*vibRate*(1+.08f*drift)/sr);
+        vibPhase=wrap(vibPhase+n*vibRate*(1+.08f*drift+.28f*freedom*pan)/sr);
         const float vibratoDepth=p.vibrato*(5.f+19.f*p.vibrato)*std::min(1.f,env*2.f);
         const float cents=detune*p.ensemble+vibratoDepth*std::sin(tau*vibPhase)
-            +8.f*life*drift+4.f*p.wildness*slip;
+            +8.f*life*drift+4.f*p.wildness*slip
+            +freedom*(15.f*std::sin(tau*bowPhase)+11.f*contact);
         const float target=pitch*sh.bend*std::exp2(cents/1200.f);
         if(fresh) {f0=target;reversal=reversalTarget;pause=pauseTarget;fresh=false;}
         f0Step=(target-f0)/n;
@@ -350,7 +368,7 @@ float Engine::Player::tick(const Shared& sh,float pitch,float env,float velocity
     ros=smooth(ros,rosTarget,sh.cRos);
     slip=smooth(slip,slipTarget,sh.cSlip);
     // Velocity acts on the contact here and on the spectrum in updateWeights.
-    const float hand=p.pressure+life*.12f*contact;
+    const float hand=p.pressure+life*.12f*contact+p.swarm*sh.freeBow*.32f*(2*reversal-1);
     const float shape=turnDip*(1-.40f*unload);
     const float pressure=unit(unit(hand+.32f*(velocity-.5f))*shape+.18f*returnStroke);
     const float tonePressure=unit(unit(hand)*shape+.18f*returnStroke);
@@ -493,6 +511,7 @@ void Engine::reset() noexcept {
     for(auto& v:voices_) {v.note=-1;v.held=v.sustained=false;v.env=0;v.age=0;}
     for(auto& m:modes_) m.z1=m.z2={};
     modal_.clear();modalBody_=modalSide_=-1;modalIdle_=true;airLow_={};
+    harmonyDirty_=true;shared_.driftPhase=0;
     stolen_={};releases_=0;
     current_=targets_;counter_=0;dcL_=dcR_=0;
     bend_=bendTarget_;limEnv_=0;limGain_=1;limHold_=0;
@@ -506,10 +525,14 @@ void Engine::setParameters(Parameters p) noexcept {
     p.attack=safeRange(p.attack,.015f,12.f,.65f);p.release=safeRange(p.release,.03f,18.f,1.4f);
     p.bite=unit(p.bite,0.f);p.bowChange=unit(p.bowChange,0.f);
     p.depth=unit(p.depth,0.f);p.focus=unit(p.focus);p.resonance=unit(p.resonance,0.f);
+    p.glass=unit(p.glass,0); p.throat=unit(p.throat,0);
+    p.shimmer=unit(p.shimmer,0); p.scatter=unit(p.scatter,0);
+    p.floatiness=unit(p.floatiness,0); p.swarm=unit(p.swarm,0);
     targets_=p;
 }
 void Engine::setPitchBend(float semitones) noexcept {bendTarget_=safeRange(semitones,-24.f,24.f,0.f);}
 void Engine::setSustain(bool down) noexcept {
+    harmonyDirty_=true;
     sustain_=down;
     if(!down) for(auto& v:voices_) if(v.sustained){v.sustained=false;v.held=false;}
 }
@@ -520,7 +543,7 @@ void Engine::updateShared() noexcept {
     const auto& p=current_;
     bend_=smooth(bend_,bendTarget_,.12f);
     s.bend=std::exp2(bend_/12.f);
-    releaseCoeff_=coeff(sr_,p.release*.19f);
+    releaseCoeff_=coeff(sr_,(p.release+2.6f*p.glass+3.4f*p.floatiness)*.19f);
     // Rosin hiss reaches higher near the bridge.
     s.cNoiseHigh=1.f-std::exp(-tau*mix(2600.f,9000.f,p.position)/sr_);
     // The modal body scales as a whole towards the violin (about a twelfth).
@@ -569,6 +592,11 @@ void Engine::noteOn(int midi,float velocity) noexcept {
         stolen_.left+=v->last.left;
         stolen_.right+=v->last.right;
     }
+    for (auto& old:voices_) if (!old.held) old.damped=true;
+    v->time=v->releaseTime=0;
+    v->accent=unit(velocity);
+    v->damped=false;
+    harmonyDirty_=true;
     v->last={};
     v->note=midi;v->pitch=hz(midi);v->velocity=unit(velocity);v->env=0;v->held=true;v->sustained=false;v->age=++counter_;
     v->targetPitch=v->pitch;v->targetVelocity=v->velocity;v->shiftLeft=0;
@@ -602,6 +630,11 @@ bool Engine::legato(int from,int to,float velocity) noexcept {
     if(!v) return false;
     // Keep bow, waveguide, vibrato and envelope running. Larger intervals
     // suggest crossing a string, so avoid an extended pitch sweep.
+    if (from!=to) {
+        harmonyDirty_=true;
+        v->time=0;
+        v->accent=unit(velocity);
+    }
     v->note=to;
     v->age=++counter_;
     v->targetVelocity=unit(velocity);
@@ -611,25 +644,51 @@ bool Engine::legato(int from,int to,float velocity) noexcept {
     return true;
 }
 void Engine::noteOff(int midi) noexcept {
+    harmonyDirty_=true;
     for(auto& v:voices_) if(v.note==midi&&v.held) {
         if(sustain_) v.sustained=true;
         else v.held=false;
     }
 }
-void Engine::allNotesOff() noexcept {for(auto& v:voices_){v.held=false;v.sustained=false;}}
+void Engine::allNotesOff() noexcept {harmonyDirty_=true;for(auto& v:voices_){v.held=false;v.sustained=false;}}
 std::size_t Engine::activeVoices() const noexcept {
     return std::count_if(voices_.begin(),voices_.end(),[](const auto& v){return v.note>=0;});
 }
+// Compare nominal harmonic frequencies only at key changes. A shared bend
+// preserves ratios and the players' vibratos cannot retrigger the match.
+void Engine::updateHarmony() noexcept {
+    for (auto& voice:voices_) {
+        voice.common.fill(0);
+        if (!voice.held) continue;
+        for (const auto& other:voices_) {
+            if (!other.held || other.note==voice.note) continue;
+            const float ratio=voice.targetPitch/other.targetPitch;
+            for (int k=2; k<=16; ++k) {
+                const float harmonic=k*ratio;
+                const float nearest=std::round(harmonic);
+                if (nearest<1 || nearest>16) continue;
+                const float match=unit(1.f-std::abs(harmonic-nearest)/(.018f*nearest));
+                voice.common[k-1]=std::max(voice.common[k-1],match);
+            }
+        }
+    }
+    harmonyDirty_=false;
+}
+
 Stereo Engine::tick() noexcept {
 #define JOUSI_SMOOTH(f) current_.f=smooth(current_.f,targets_.f,paramCoeff_)
     JOUSI_SMOOTH(body);JOUSI_SMOOTH(pressure);JOUSI_SMOOTH(speed);JOUSI_SMOOTH(position);
     JOUSI_SMOOTH(grain);JOUSI_SMOOTH(wildness);JOUSI_SMOOTH(life);JOUSI_SMOOTH(vibrato);
     JOUSI_SMOOTH(ensemble);JOUSI_SMOOTH(width);JOUSI_SMOOTH(attack);JOUSI_SMOOTH(release);JOUSI_SMOOTH(gain);
     JOUSI_SMOOTH(bite);JOUSI_SMOOTH(bowChange);
+    JOUSI_SMOOTH(glass);JOUSI_SMOOTH(throat);JOUSI_SMOOTH(shimmer);
+    JOUSI_SMOOTH(scatter);JOUSI_SMOOTH(floatiness);JOUSI_SMOOTH(swarm);
     JOUSI_SMOOTH(depth);JOUSI_SMOOTH(focus);JOUSI_SMOOTH(resonance);
 #undef JOUSI_SMOOTH
     if(control_<=0){control_=controlInterval;updateShared();}
     --control_;
+    if (harmonyDirty_ && current_.shimmer>0) updateHarmony();
+    shared_.driftPhase=wrap(shared_.driftPhase+.19f/sr_);
     Stereo out=stolen_,air{};
     const bool modal=current_.resonance>1.e-6f;
     stolen_.left=std::abs(stolen_.left)>1e-10f ? stolen_.left*stealDecay_ : 0;
@@ -645,6 +704,11 @@ Stereo Engine::tick() noexcept {
     const float attackStep=1/(sr_*current_.attack);
     for(auto& v:voices_) {
         if(v.note<0)continue;
+        v.time+=1.f/sr_;
+        if (!v.held) v.releaseTime+=1.f/sr_;
+        shared_.common=&v.common;
+        shared_.freeBow=1.f-v.accent*unit(1.f-2.5f*v.time);
+        shared_.bloom=.52f*unit(v.time*.48f)+.48f*unit(v.releaseTime*3.f);
         if(v.shiftLeft>0) {
             v.pitch+=v.pitchStep;
             if(--v.shiftLeft==0) v.pitch=v.targetPitch;
@@ -654,7 +718,11 @@ Stereo Engine::tick() noexcept {
             if(std::abs(v.targetVelocity-v.velocity)<.00025f) v.velocity=v.targetVelocity;
         }
         if(v.held)v.env=std::min(1.f,v.env+attackStep);
-        else {v.env*=1-releaseCoeff_;if(v.env<.00008f){v.note=-1;v.env=0;continue;}}
+        else {
+            v.env*=1-releaseCoeff_;
+            if (v.damped) v.env*=1-(current_.glass+current_.floatiness)*6.f/sr_;
+            if(v.env<.00008f){v.note=-1;v.env=0;continue;}
+        }
         const float env=v.env*v.env*(3-2*v.env); // click-free, S-shaped swell
         const float gain=env*(.16f+.84f*v.velocity)*voiceLevel*current_.gain*norm;
         v.last={};

@@ -2,6 +2,20 @@
 
 Uusin merkintä on ensin. Tässä eritellään koodin muutokset, mittaukset ja kuuntelutulkinnat. Versiosta 0.3.0 alkaen kuuntelunäytteet ovat kansiossa `samples/`; sitä vanhemmat olivat erillisessä kuuntelupaketissa.
 
+## 25.12.2026 · 0.8.0 – kuusi sointiväriä ja takarivit
+
+Omistaja hyväksyi kaikki kuusi sointikokeilua ja kevyen takarivin.
+Sointivärit toimivat soittajakohtaisesti ja takarivit yhteisessä stereosummassa.
+Kuunteluun tehtiin 23 raitaa, joista 12 vertailee kuutta presetiä
+melodialla ja soinnuilla. Katedraalin sointu kuulosti otteessa urkumaiselta,
+Kuolleiden kuorossa sellon vokaaliväri erottui. Selainmikseri ristihäivyttää
+yksittäisiä renderöintejä. Preseteissä kaikki ohjaimet vaikuttavat synteesissä.
+
+CTest läpäisi 145 tarkistusta. Ajettiin myös measure_engine.py ja takarivikoe.
+[Ajot ja tulokset](mittaukset.md#sointivärit-ja-takarivit). Auki ovat
+yksittäisen yläsävelen erillinen jälkisointi ja takarivien monoyhteensopivuus
+käyttäjän kuuntelussa.
+
 ## 25.12.2026 · 0.7.0 – lava ja vyöry
 
 Omistaja pyysi kokeilua realismin ulkopuolella, soittajille omia paikkoja

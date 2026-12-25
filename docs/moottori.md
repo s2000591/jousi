@@ -1,4 +1,4 @@
-# Jousi – moottorin nykytila (0.7.0)
+# Jousi – moottorin nykytila (0.8.0)
 
 Tämä tiedosto kuvaa, miten moottori toimii **nyt**. Kun koodi muuttuu, tämä päivitetään samassa
 muutoksessa. Miksi asiat päätyivät näin, lukee [kehityspäiväkirjassa](DEVLOG.md). Mittaukset ovat
@@ -6,6 +6,35 @@ tiedostossa [mittaukset.md](mittaukset.md).
 
 Koodi: [`include/jousi/Engine.hpp`](../include/jousi/Engine.hpp), [`src/Engine.cpp`](../src/Engine.cpp),
 presetit [`include/jousi/Presets.hpp`](../include/jousi/Presets.hpp).
+
+## Sointivärit
+
+Parametrit ovat välillä 0–1. Oletusarvo 0. Aseta ne Parameters-rakenteessa
+ennen soittoa tai kutsu Performance::setParameters äänisäikeessä.
+Osasävelten painot muuttuvat ennen energian tasausta. Taajuusrajat ja
+perustaajuuden suora paino säilyvät. Tasaus voi muuttaa myös pohjan tasoa.
+
+| Säädin | Kenttä | Vaikutus |
+|---|---|---|
+| Lasittuminen | glass | Korostaa osasäveliä 2, 4, 8 ja 16 ja pidentää vapautusta. |
+| Kurkkulaulu | throat | Kaksi korostusta liikkuu jousen vaiheen, paineen ja nopeuden mukana. |
+| Kimmellys | shimmer | Vahvistaa sävelparien yhteisiä yläsäveliä. |
+| Hajaantuminen | scatter | Neljä kiertävää painotusta jakaa ylempiä osasäveliä soittajan sijainnin mukaan. |
+| Painottomuus | floatiness | Avaus kestää noin kaksi sekuntia ja jatkuu vapautuksessa vielä kolmannessekunnin. |
+| Parvi | swarm | Eriyttää jousen ja vibraton nopeuksia, virettä ja painetta. Voimakas aluke pienentää hajontaa noin 400 ms. |
+| Takarivit | rear | Performance lisää stereosummaan kuusi suodatettua ja eri nopeuksilla liikkuvaa viivettä. |
+
+Kimmellys vertaa koskettimien nimellisiä taajuuksia 16. osasäveleen asti.
+Paino putoaa nollaan 1,8 prosentin erolla. Vertailu päivittyy painalluksen,
+sidonnan, vapautuksen ja pedaalin muutoksissa. Yhteinen taivutus säilyttää
+suhteet. Uusi painallus vaimentaa jo irrotettujen äänten pitkiä häntiä.
+Lasittuminen ja painottomuus käyttävät äänen yhteistä verhokäyrää.
+
+[BackRows](../include/jousi/BackRows.hpp) lukee 8192 näytteen puskuria
+lineaarisella interpoloinnilla. Viiveet liikkuvat noin 10–46 ms:n alueella.
+Kullakin on oma alipäästönsä ja stereopainonsa. Suora ääni alkaa heti.
+Takarivit jakavat eturivin jousikontaktit. Engineä suoraan käytettäessä
+rear-kentän käsittely kuuluu kutsujalle.
 
 ## Lava ja vyöry
 

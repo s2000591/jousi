@@ -501,6 +501,48 @@ int main() {
         check(std::all_of(wave.begin(),wave.end(),[](float x){return std::isfinite(x) && std::abs(x)<1;}),
               "finite surge output");
     }
+    {
+        Performance pad;
+        auto render = [&](Parameters p, bool fifth) {
+            p.attack=.03f;
+            pad.prepare(48000, 123, p, 0, 1, false, true);
+            pad.noteOn(48,.8f);
+            if (fifth) pad.noteOn(55,.8f);
+            std::vector<float> audio(24000);
+            pad.process(audio.data(),nullptr,12000);
+            pad.setSustain(true);
+            pad.noteOff(55);
+            pad.process(audio.data()+12000,nullptr,6000);
+            pad.setSustain(false);
+            pad.process(audio.data()+18000,nullptr,6000);
+            return audio;
+        };
+        Parameters dry=presets[4].parameters;
+        auto reference=render(dry,true);
+        for (auto field : {&Parameters::glass,&Parameters::throat,&Parameters::shimmer,
+                           &Parameters::scatter,&Parameters::floatiness,&Parameters::swarm,&Parameters::rear}) {
+            auto wet=dry;
+            wet.*field=1;
+            const auto audio=render(wet,true);
+            check(audio!=reference && std::all_of(audio.begin(),audio.end(),[](float x){
+                return std::isfinite(x) && std::abs(x)<1;
+            }),"individual color changes a fifth and stays bounded");
+        }
+        auto shimmer=dry;
+        shimmer.shimmer=1;
+        check(render(shimmer,false)==render(dry,false),"shimmer leaves an isolated note alone");
+        BackRows rows;
+        for (float rate : {32000.f,96000.f}) {
+            rows.prepare(rate,1);
+            rows.tick({1,1});
+            float tail=0;
+            for (int i=0;i<rate;++i) {
+                auto frame=rows.tick({});
+                if(i>rate*.2f) tail=std::max(tail,std::abs(frame.left));
+            }
+            check(tail<1.e-6f,"back rows decay to silence");
+        }
+    }
     std::cout<<checks-failures<<"/"<<checks<<" checks passed\n";
     return failures?EXIT_FAILURE:EXIT_SUCCESS;
 }

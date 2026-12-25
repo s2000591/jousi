@@ -5,13 +5,15 @@
 #include <chrono>
 #include <cstdio>
 #include <ctime>
+#include <cstring>
 #include <vector>
 
 using Clock = std::chrono::steady_clock;
 constexpr int rate = 48000;
 
-void bench(int preset, int desks, int notes, bool stage, float surge, int block) {
+void bench(int preset, int desks, int notes, bool stage, float surge, int block, int rear=-1) {
     auto params = jousi::presets[preset].parameters;
+    if (rear>0) params.rear=1;
     if (notes > 1) params.ensemble = 1;
     jousi::Performance section;
     section.prepare(rate, 123, params, 0, desks, false, stage, surge);
@@ -32,12 +34,27 @@ void bench(int preset, int desks, int notes, bool stage, float surge, int block)
     }
     const double cpu = double(std::clock()-start)/CLOCKS_PER_SEC;
     std::sort(elapsed.begin(), elapsed.end());
-    std::printf("%d %d %d %d %.0f %d %.1f %.3f %.3f %d/%d\n",
-                preset, desks, notes, stage, surge, block, 100*cpu/(blocks*deadline),
+    if (rear>=0) {
+        std::printf("%d %d %d %d %.0f %d ",preset,desks,notes,stage,surge,int(params.rear>0));
+    } else {
+        std::printf("%d %d %d %d %.0f ",preset,desks,notes,stage,surge);
+    }
+    std::printf("%d %.1f %.3f %.3f %d/%d\n",block,100*cpu/(blocks*deadline),
                 1000*elapsed[blocks/2], 1000*elapsed[blocks*99/100], late, blocks);
     std::fflush(stdout);
 }
-int main() {
+int main(int argc, char** argv) {
+    if (argc==2 && std::strcmp(argv[1],"--rows")==0) {
+        std::puts("preset desks notes stage surge rear block cpu% median_ms p99_ms late");
+        for (int block : {128,512}) {
+            bench(1,1,4,true,0,block,0);
+            bench(1,1,4,true,0,block,1);
+            bench(1,2,4,true,0,block,0);
+            bench(1,4,4,true,0,block,0);
+            bench(13,1,4,true,0,block,0);
+        }
+        return 0;
+    }
     std::puts("preset desks notes stage surge block cpu% median_ms p99_ms late");
     for (int block : {128,512}) {
         bench(11,1,1,false,0,block);
