@@ -21,6 +21,8 @@ struct Parameters {
     // Appended for compatibility with the original aggregate presets.
     float bite = 0.f;        // grip-driven scrape, pressure/speed/position coupling
     float bowChange = 0.f;   // deceleration, unloading and regrip at each turn
+    float depth = 0.f;       // additional low body response, fades towards violin
+    float focus = .5f;      // balance of the lower and upper body modes
 };
 struct Stereo { float left{}, right{}; };
 
@@ -35,6 +37,9 @@ public:
     void reset() noexcept;
     void setParameters(Parameters p) noexcept;
     void noteOn(int midi, float velocity) noexcept;
+    // Transfer the most recent depressed key without restarting its stroke.
+    // On failure nothing changes. The caller can fall back to noteOn.
+    bool legato(int from, int to, float velocity) noexcept;
     void noteOff(int midi) noexcept;
     void allNotesOff() noexcept;
     // Host controllers. Bend is in semitones (clamped to +-24) and smoothed.
@@ -79,7 +84,8 @@ private:
     };
     struct Player {
         Delay bridge, nut;
-        std::array<float,partials> weights{}, delta{};
+        std::array<float,partials> weights{}, delta{}, quadrature{}, quadDelta{};
+        bool rotate{}, shiftingPhase{};
         std::array<float,partials> oscSin{}, oscCos{}, stepSin{}, stepCos{};
         std::array<std::array<float,2>,bodyBands> bodyState{};
         std::uint32_t rng{1};
@@ -103,10 +109,19 @@ private:
         std::array<Player,playersPerVoice> players{};
         int note{-1};
         float velocity{}, env{}, pitch{};
+        float targetPitch{}, targetVelocity{}, pitchStep{};
+        int shiftLeft{};
         bool held{}, sustained{};
         std::uint64_t age{};
         Stereo last{};
     };
+    struct Mode {
+        float a1{}, a2{}, b0{};
+        Stereo z1{}, z2{};
+        Stereo tick(Stereo x) noexcept;
+    };
+    std::array<Mode,3> modes_{};
+    float velocityCoeff_{};
     void updateShared() noexcept;
     std::array<Voice,polyphony> voices_{};
     Parameters targets_{}, current_{};

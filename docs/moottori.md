@@ -1,4 +1,4 @@
-# Jousi – moottorin nykytila (0.3.0)
+# Jousi – moottorin nykytila (0.4.0)
 
 Tämä tiedosto kuvaa, miten moottori toimii **nyt**. Kun koodi muuttuu, tämä päivitetään samassa
 muutoksessa. Miksi asiat päätyivät näin, lukee [kehityspäiväkirjassa](DEVLOG.md). Mittaukset ovat
@@ -10,7 +10,7 @@ presetit [`include/jousi/Presets.hpp`](../include/jousi/Presets.hpp).
 ## Signaalin kulku
 
 ```
-noteOn / noteOff / setSustain / setPitchBend
+noteOn / legato / noteOff / setSustain / setPitchBend
   └─ 12 ääntä (vapaa → hiljaisin vapautettu → vanhin pidetty)
       └─ 1–4 soittajaa (ensemble), jokaisella oma vire, vibrato, jousenvaihdot ja paikka stereokuvassa
           ├─ harmoninen runko: enintään 40 osasäveltä, painot jousesta ja rungosta
@@ -18,7 +18,7 @@ noteOn / noteOff / setSustain / setPitchBend
           ├─ hartsikohina, kitkan purkaukset ─────────┴─ rungon suodin
           └─ summa × jousenvaihdon taso
       └─ verhokäyrä × voimakkuus × panorointi
-  └─ DC-poisto → rajoitin → ulos (stereo)
+  └─ valinnaiset sellon jälkiresonanssit → DC-poisto → rajoitin → ulos (stereo)
 ```
 
 Sävelkorkeus tulee aina harmonisesta rungosta. Aaltoputki ja kohina tuovat pintaa, eivätkä ne voi
@@ -68,6 +68,23 @@ eikä kahden spektrin ristihäivytystä.
 Kallistus on muotoa `f² / (f² + f_k²)`. Se kuvaa sitä, että runko säteilee matalimpia osasäveliä
 heikosti. Taulukko ei ole minkään soittimen mittaus vaan sovite neljään tunnuslukuun, joten yksittäisen
 resonanssin tarkkaan arvoon ei pidä nojata.
+
+### Sellon lisäresonanssit
+
+Lisäkerroksen määrä on `D = depth · (1 − body)`. Oletuksena D on nolla. Kun sävelen
+taajuus on F, matalien kielten osuus L on D kertaa välille 0–1 rajattu `(290 − F) / 160`.
+Edellä laskettuun eksponenttiin lisätään `0,31 · D + L · (0,36 − 0,41 · velocity)`.
+Rungon painoihin lisätään ennen tehon normalisointia 131 ja 197 Hz:n korostukset, joiden
+suhdetta `focus` säätää, sekä pienempiä korostuksia 390 ja 578 Hz:n ympärille.
+Keskirekisterin ylempiä osasäveliä tasataan sävelkorkeuden mukaan, jotta vahvan resonanssin
+ylitys ei aiheuttaisi äkillistä värinvaihdosta.
+
+Osasävelet saavat taajuudesta riippuvan vaihesiirron. Sini- ja kosinipainojen pari
+`((1−t²)/(1+t²), 2t/(1+t²))` säilyttää osasävelen tehon tavoitearvossa. Painot muuttuvat
+48 näytteen aikana. Arvo t riippuu etäisyydestä 155, 410 ja 950 Hz:n alueisiin.
+Stereosummassa on lisäksi kolme rinnakkaista kaistanpäästöä (131, 197 ja 390 Hz).
+Niiden tila säilyy sävelvaihdossa. `reset` tyhjentää tilan. Kyseessä on sointivärikoe,
+jonka taajuudet ovat kiinteitä. Soittimen ja huoneen osuuksia ei ole erotettu toisistaan.
 
 **Rajoitus.** Osasäveliä on enintään 40. Matalimmilla nuoteilla ylin osasävel jää siksi mataliin
 taajuuksiin (C2: 2,6 kHz, G2: 3,9 kHz), vaikka oikea sello soi niillä korkeammalle.
@@ -162,6 +179,8 @@ Kaikki paitsi `attack` ja `release` ovat välillä 0–1 ja tasoitetaan noin 35 
 | `gain` | 0,65 | Lähtötaso, lineaarinen kynnykseen asti |
 | `bite` | 0 | Kitkakohinan ajoitus: jakson tahti → kontaktin luistot |
 | `bowChange` | 0 | Jousenvaihdon hidastus, hellitys ja uusi tarttuminen |
+| `depth` | 0 | Sellon lisäresonanssit, osasävelten vaihe ja kaltevuus |
+| `focus` | 0,5 | Painotus 131 Hz:n suunnasta kohti 197 Hz:iä |
 
 `velocity` vaikuttaa kolmeen asiaan: tasoon, yläsävelten kaltevuuteen ja kohinan määrään.
 
@@ -180,9 +199,23 @@ engine.process(left, right, frames);     // tai tick()
 Kaikki kutsut samasta audiosäikeestä. `prepare`-kutsun jälkeen moottori ei varaa muistia, lukitse eikä
 tee I/O:ta. Viivettä ei ole. Sama siemen ja samat kutsut tuottavat saman äänen lohkokoosta riippumatta.
 
+### Sidonta
+
+Kutsu `legato(43, 45, 0.7f)` ennen vanhan sävelen vapauttamista. Jos kutsu onnistuu,
+vapauta aikanaan kohde `noteOff(45)`-kutsulla. Uutta `noteOn`-kutsua ei silloin tarvita.
+Moottori valitsee viimeksi painetun lähdesävelen. Pelkällä pedaalilla soiva ääni ei kelpaa.
+Virheellinen sävel, puuttuva lähde, ei-äärellinen tai nollaa pienempi tai yhtä suuri voimakkuus
+palauttaa `false` muuttamatta tilaa. Positiivinen voimakkuus rajataan enintään yhteen.
+
+Onnistunut vaihto säilyttää verhokäyrän, aaltoputken, jousen liikkeen ja vibraton vaiheen.
+Uusi voimakkuus lähestyy tavoitetta 60 ms:n aikavakiolla. Taajuus siirtyy lineaarisesti
+18 ms enintään neljän puolisävelaskeleen väleillä ja 5 ms suuremmilla hypyillä.
+Sidonta vaatii kutsun soittavalta ohjelmalta. Automaattista sormituksen tunnistusta ei ole.
+Samaan kohdesäveleen liittyvät äänet vapautuvat yhdessä kuten muulloinkin.
+
 ## Suorituskyky
 
-Mitattu yhdellä ytimellä (Xeon 2,3 GHz, GCC 13 `-O3`, 48 kHz), 12 ääntä:
+Aiemmat versiot mitattiin yhdellä ytimellä (Xeon 2,3 GHz, GCC 13 `-O3`, 48 kHz), 12 ääntä:
 
 | Asetus | Soittajia / ääni | 0.2.0 | 0.3.0 |
 |---|---:|---:|---:|
@@ -190,13 +223,13 @@ Mitattu yhdellä ytimellä (Xeon 2,3 GHz, GCC 13 `-O3`, 48 kHz), 12 ääntä:
 | Oletus (`ensemble` 0,50) | 3 | 30,7 % | 21,2 % |
 | Warm Quartet (`ensemble` 0,93) | 4 | 30,5 % | 28,4 % |
 
-Yksi soittaja maksaa noin puolet entisestä. Hitaat laskut (jousen kierto, vibrato, kertoimet) tehdään
+Luvut koskevat versioita 0.2.0 ja 0.3.0. Uuden kerroksen kuormaa ei ole erikseen mitattu. Hitaat laskut (jousen kierto, vibrato, kertoimet) tehdään
 16 näytteen välein, ja osasävelten silmukka vektoroituu. Suurin jäljellä oleva kuluerä on
 aaltoputkikontakti.
 
 ## Tunnetut rajat
 
-- Presetit ovat lähtökohtia. 0.3.0 on viritetty mittauksilla, ei vielä korvalla.
+- Presetit ovat lähtökohtia. Uusien selloasetusten luonnollisuutta ei ole vahvistettu kuuntelukokeella.
 - Enintään 40 osasäveltä (ks. kohta 1).
 - Ohjausväli on 16 näytettä näytteenottotaajuudesta riippumatta, eli 96 kHz:llä hitaat arvot päivittyvät
   tiheämmin kuin 48 kHz:llä. Ero on mitattu spektristä pieneksi, mutta ääni ei ole bitilleen sama.

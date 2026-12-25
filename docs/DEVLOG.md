@@ -2,6 +2,29 @@
 
 Uusin merkintä on ensin. Tässä eritellään koodin muutokset, mittaukset ja kuuntelutulkinnat. Versiosta 0.3.0 alkaen kuuntelunäytteet ovat kansiossa `samples/`; sitä vanhemmat olivat erillisessä kuuntelupaketissa.
 
+## 25.12.2026 · 0.4.0 – sidonta ja matalan sellon kaksi painotusta
+
+**Miksi.** Aiemmassa erillisessä Laulava-kokeessa pitkä D tummui äkisti kesken fraasin.
+Sävelen värimalli ylsi mittausvedon loppuvaimennukseen. Havainto koski jälkikäsittelyä.
+Moottorissa erillinen haaste oli, että jokainen uusi `noteOn` käynnisti myös uuden alukkeen.
+
+**Toteutus.** Uusi `legato` jatkaa samaa ääntä. Tavoitevoimakkuus muuttuu vähitellen.
+Soolosellon kahdessa vertailuasetuksessa matalan C:n toinen tai kolmas osasävel
+korostuu. Molemmissa on osasävelkohtainen vaihe ja lyhyt rungon jälkisointi.
+Aiemmat yhdeksän asetusta ohittavat lisäkerroksen. Toteutus jatkaa 0.3.0:n pohjalta.
+
+**Rajaus ja tarkistus.** Linuxin Release-testit ja ASan/UBSan läpäisivät 112 tarkistusta
+vuototarkistuksen ollessa pois käytöstä. Perusmittauksen 54 nuottia säilyivät ennallaan.
+Katso [mittaukset](mittaukset.md#soolosellon-vertailu). Uusien asetusten kuuntelu jää
+arvioitavaksi. Tarkista erityisesti sävelvaihdot, suuren hypyn liuku ja matalan kielen paino.
+
+**Kuuntelu.** Lisäsimme [kaksi vertailuparia](mittaukset.md#kuuntelunäytteet) kansioon `samples/`,
+jotta sävelten sidontaa ja rungon painotusta voi arvioida samoilla otoilla myös ilman erillistä soitinta.
+Chopin-parissa vaihtuu sellon asetus. Walton-parissa voi verrata alkuperäistä esitystä sen pohjalta
+ohjattuun synteesiin. Poikkeuksena mukana oli 30 sekunnin ote alkuperäisäänitteestä (`Walton-A.mp3`).
+Ote poistettiin samana päivänä omistajan päätöksellä; repossa on vain Jousen oma versio (`Walton-B.mp3`).
+Moottori ei lue näitä tiedostoja. Muutos koskee vain kuuntelunäytteitä ja dokumentaatiota.
+
 ## 25.12.2026 · 0.3.0 – sointi vertailuäänitteiden mukaan, lineaarinen lähtö, neljä soittajaa
 
 [Moottorin nykytila](moottori.md) · [Mittaukset ennen ja jälkeen](mittaukset.md) · [Avoimet asiat](tiekartta.md)

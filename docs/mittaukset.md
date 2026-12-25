@@ -1,8 +1,42 @@
-# Jousi – moottorin mittaukset (0.3.0)
+# Jousi – moottorin mittaukset (0.4.0)
 
 Moottori mitataan samalla työkalulla ja samoilla tunnusluvuilla kuin vertailuäänitteet
-([reference-analysis.md](reference-analysis.md)). Luvut alla ovat ajosta 25.12.2026 (Linux, GCC 13,
+([reference-analysis.md](reference-analysis.md)). Versioiden 0.2.0 ja 0.3.0 vertailuluvut ovat ajosta 25.12.2026 (Linux, GCC 13,
 Release). Nuottikohtaiset rivit: [engine_metrics.csv](engine_metrics.csv).
+
+## Soolosellon vertailu
+
+Versio 0.4.0, Linux, GCC 14.2, Release, 25.12.2026. Ajo `tools/measure_engine.py`
+tuotti samat 54 perusmittausriviä kuin 0.3.0. Niissä `depth` on nolla.
+Kaikkien yhdeksän vanhan asetuksen WAV-tiedostot täsmäsivät tavulleen saman kääntäjän
+0.3.0-ajoon asetuksilla `--notes 36,55,62 --stagger .2 --hold 2 --tail .48`.
+
+| Preset | Kaltevuus dB/okt | H1–3 | H8+ | Painopiste | Soinnun RMS |
+|---|---:|---:|---:|---:|---:|
+| Cello Dark | −9,5 | 85,6 % | 3,48 % | 577 Hz | −17,4 dBFS |
+| Cello Carry | −10,1 | 93,7 % | 1,33 % | 472 Hz | −17,5 dBFS |
+
+Spektriluvut ovat MIDI-sävelten 55 ja 67 mediaaneja ja taso viiden sävelen soinnusta.
+Matalan C:n painotusta voi tarkistaa erikseen seuraavilla komennoilla.
+
+```sh
+build/jousi_render tumma.wav --preset "Cello Dark" --notes 36 --vel .62 --hold 2 --tail .1
+build/jousi_render kantava.wav --preset "Cello Carry" --notes 36 --vel .62 --hold 2 --tail .1
+```
+
+Hann-ikkunalla välillä 0,5–1,5 s laskettiin osasävelten teho ±4 %:n kaistalla.
+Tummassa H2 ylitti H3:n noin 10,5 dB. Kantavassa H3 ylitti H2:n noin 5,7 dB.
+Valintaan vaikutti havainto kahdesta esityksestä. Soolosellossa C2:n kohdalla korostui
+noin 131 Hz. Pianon kanssa saman sävelen kohdalla erottui noin 197 Hz. Näistä ei voi
+päätellä, miten suuri osa johtui soittimesta, esityksestä, mikrofonista tai tilasta.
+
+Erillisissä Chopin-kokeissa 14,35 ja 14,50 sekunnin ympäriltä mitattu yli 800 Hz:n
+energiaosuus muuttui Tummassa 2,0 dB ja Kantavassa 2,4 dB (100 ms:n Hann-ikkuna).
+Aiemmassa Laulava-kokeessa vastaava ero oli 13,9 dB. Myös renderöintitapa muuttui.
+Vertailu ei eristä yksittäisen säätimen vaikutusta. Suurin vaihtoja ympäröivä
+K-painotetun tason ero oli uusissa versioissa 2,3 ja 2,5 dB, kun verrattiin
+mediaaneja 40–128 ms ennen ja jälkeen vaihdon. Pelkkä ero ei kerro, oliko muutos
+musiikillisesti toivottu. Kuunteluarviota ei ole vielä tehty.
 
 ## Toistaminen
 
@@ -126,13 +160,36 @@ pari prosenttiyksikköä.
 
 ## 7. Testit
 
-`ctest` ajaa 83 tarkistusta noin seitsemässä sekunnissa. 0.3.0:n uudet tarkistukset mittaavat
+`ctest` ajaa 112 tarkistusta. Uudet testit kattavat sidonnan, pedaalin, resonanssien nollauksen ja painotuksen. 0.3.0:n uudet tarkistukset mittaavat
 spektrin suoraan (osasävelten tehot staattisella asetuksella) ja sitovat sen vertailuäänitteiden
 lukuihin: 8+ -osuus mf-voimakkuudella sellolla 9–20 % ja viululla 3–8 %, velocityn vaikutus, rungon
 vaikutus, kohinan kuuluvuus, lähdön lineaarisuus, rajoittimen katto, stereokuva, kontaktin luistot
 raskaalla jousella, pitch bend ja pedaali. Testit ajetaan GitHub Actionsissa Linuxilla ja Windowsilla.
 
 ## Kuuntelunäytteet
+
+### 0.4.0 · Soolosellon vertailuparit
+
+Kaikki kolme tiedostoa ovat stereo-MP3-tiedostoja (48 kHz, 320 kbit/s). Kuuntele Chopin-parin samaa kohtaa äänenvoimakkuutta muuttamatta.
+
+| Tiedosto | Kesto | Sisältö |
+|---|---|---|
+| [Jousi-Chopin-Tumma.mp3](../samples/Jousi-Chopin-Tumma.mp3) | 1 min 52 s | Cello Dark, `focus = 0.04` |
+| [Jousi-Chopin-Kantava.mp3](../samples/Jousi-Chopin-Kantava.mp3) | 1 min 52 s | Cello Carry, `focus = 0.96` |
+| [Walton-B.mp3](../samples/Walton-B.mp3) | 30 s | Jousen soittama ote alkuperäisesityksestä mitatun ohjauksen mukaan |
+
+**Chopin.** Frédéric Chopinin h-mollipreludin op. 28 nro 6 vasemman käden osuus, tahdit 1–26
+(Catelin, Pariisi, n. 1839, I vihko, s. 8). Ajoitus on sama molemmissa versioissa.
+Kuuntele erityisesti pitkän äänen jatkuvuutta kohdassa 14–15 s ja matalan rekisterin sointia noin 49 s kohdalla.
+
+**Walton.** William Waltonin *Passacaglia* soolosellolle (1982). B vastaa vertailuäänitteen
+sekunteja 3,25–33,25: äänitteen sävelkorkeuden, voimakkuuden ja sointivärin muutokset ohjaavat
+Jousen synteesiä. Alkuperäistä ääntä ei ole miksattu B:hen, ja soolosello on kuivana keskellä.
+Vertailuäänite itse (aiemmin `Walton-A.mp3`) poistettiin reposta 25.12.2026, koska
+vertailuäänitteitä ei commitoida. Vertailua varten se pitää hankkia itse. Kuuntele matalaa C:tä
+noin 8,5 s kohdalla ja voimakkuuden kasvua noin 13 s kohdalla.
+
+### 0.3.0 · Viisi sointinäytettä
 
 [`samples/`](../samples) – tehty komennolla `python tools/make_samples.py build/jousi_render samples`.
 Jokainen näyte on tasattu −21 dBFS RMS -tasoon.
