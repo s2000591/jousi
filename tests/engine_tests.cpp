@@ -482,6 +482,25 @@ int main() {
         }
         check(identical, "default performance preserves Engine output");
     }
+    {
+        Performance pad;
+        auto silk = presets[1].parameters;
+        silk.attack = .02f;
+        auto render = [&](bool stage, float surge, int block) {
+            pad.prepare(48000, 123, silk, 0, 2, false, stage, surge);
+            for (int key : {48, 55, 60, 64}) pad.noteOn(key, .8f);
+            std::vector<float> audio(32768);
+            for (int i=0; i<16384; i+=block)
+                pad.process(audio.data()+i, audio.data()+16384+i, block);
+            return audio;
+        };
+        const auto seated = render(true, 0, 128);
+        const auto wave = render(true, 1, 128);
+        check(seated != render(false, 0, 128), "stage changes the stereo distribution");
+        check(wave != seated && wave == render(true, 1, 512), "surge is independent of buffer size");
+        check(std::all_of(wave.begin(),wave.end(),[](float x){return std::isfinite(x) && std::abs(x)<1;}),
+              "finite surge output");
+    }
     std::cout<<checks-failures<<"/"<<checks<<" checks passed\n";
     return failures?EXIT_FAILURE:EXIT_SUCCESS;
 }

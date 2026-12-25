@@ -2,6 +2,14 @@
 
 Uusin merkintä on ensin. Tässä eritellään koodin muutokset, mittaukset ja kuuntelutulkinnat. Versiosta 0.3.0 alkaen kuuntelunäytteet ovat kansiossa `samples/`; sitä vanhemmat olivat erillisessä kuuntelupaketissa.
 
+## 25.12.2026 · 0.7.0 – lava ja vyöry
+
+Omistaja pyysi kokeilua realismin ulkopuolella, soittajille omia paikkoja
+ja kuormitusmittausta. Toteutin kiinteät sektorit ja niiden läpi kulkevan
+jousiliikkeen erillisinä valintoina. Näin stereopaikkoja voi kuunnella
+ilman liikettä. [Vertailut ja kuormitus](mittaukset.md#lava-ja-vyöry).
+Suuren jousiston optimointi ja mittaus työaseman omassa isännässä ovat auki.
+
 ## 25.12.2026 · 0.6.0 – jousisto ja soittaja
 
 Omistajan pyytämät massiiviset padit ja tulkitseva soittaja toteutettiin

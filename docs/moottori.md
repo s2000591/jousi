@@ -1,4 +1,4 @@
-# Jousi – moottorin nykytila (0.6.0)
+# Jousi – moottorin nykytila (0.7.0)
 
 Tämä tiedosto kuvaa, miten moottori toimii **nyt**. Kun koodi muuttuu, tämä päivitetään samassa
 muutoksessa. Miksi asiat päätyivät näin, lukee [kehityspäiväkirjassa](DEVLOG.md). Mittaukset ovat
@@ -6,6 +6,27 @@ tiedostossa [mittaukset.md](mittaukset.md).
 
 Koodi: [`include/jousi/Engine.hpp`](../include/jousi/Engine.hpp), [`src/Engine.cpp`](../src/Engine.cpp),
 presetit [`include/jousi/Presets.hpp`](../include/jousi/Presets.hpp).
+
+## Lava ja vyöry
+
+Performance::prepare ottaa lopuksi valinnaiset argumentit stage ja surge.
+Molemmat ovat oletuksena pois päältä. Engine::setStage asettaa ryhmän
+indeksin ja ryhmien määrän ennen seuraavaa äänen alkua. Nolla ryhmää
+palauttaa aiemman panoroinnin seuraaville äänille.
+
+Lava jakaa jokaiselle ryhmälle oman sektorin vasemmalta oikealle.
+Jokaisella äänen muistipaikan ja soittajan yhdistelmällä on kiinteä paikka.
+Ensimmäisten neljän äänen paikat lomittuvat sektorin sisällä. Sidonta
+säilyttää paikan. Uusi painallus voi saada eri paikan, jos edellinen ääni
+vielä soi. Width säätää leveyttä. Yksin soittava ensimmäinen soittaja
+pysyy keskellä, kun ensemble on nolla. Paikannus perustuu kanavatasoihin.
+
+Vyöry käyttää yhteistä noin 15 sekunnin aaltoa ja noin 8,3 sekunnin
+aaltoa, joka saavuttaa seuraavan ryhmän noin 1,74 sekuntia myöhemmin.
+Ne liikuttavat jousen painetta, nopeutta, kosketuskohtaa, vibratoa,
+kitinaa ja tasoa. Ryhmien vire ajelehtii enimmillään ±13,5 senttiä
+perusvirityksen ympärillä. Kello jatkaa myös sävelen vaihtuessa.
+Ohjauspäivitys tapahtuu 128 näytteen välein, ja Engine pehmentää muutokset.
 
 ## Jousisto ja soittaja
 

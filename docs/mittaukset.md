@@ -1,8 +1,62 @@
-# Jousi – moottorin mittaukset (0.6.0)
+# Jousi – moottorin mittaukset (0.7.0)
 
 Moottori mitataan samalla työkalulla ja samoilla tunnusluvuilla kuin vertailuäänitteet
 ([reference-analysis.md](reference-analysis.md)). Versioiden 0.2.0 ja 0.3.0 vertailuluvut ovat ajosta 25.12.2026 (Linux, GCC 13,
 Release). Nuottikohtaiset rivit: [engine_metrics.csv](engine_metrics.csv).
+
+## Lava ja vyöry
+
+Viisi 27 sekunnin koetta. Pito 21 s ja häntä 6 s. Neljä ensimmäistä
+käyttävät samaa sointua ja siementä. Sellot soittavat alempaa mollisointua.
+Koko tiedoston kanavakorrelaatio sekä vasemman ja oikean kanavan
+tehosuhde puolen sekunnin ikkunoissa välillä 4–21 s. Positiivinen
+arvo tarkoittaa vasenta painotusta. Tasot ennen MP3-kuuntelun tasausta
+(−22 LUFS, FFmpeg ebur128, kiinteä vahvistus).
+
+| Koe | LUFS | L/R-korrelaatio | L/R-tasoero dB |
+|---|---:|---:|---:|
+| Alkuperäinen 64 | −20,9 | 0,691 | −1,44 … 1,34 |
+| Lava 64 | −21,0 | 0,752 | −2,06 … 1,00 |
+| Vyöry 64 | −20,3 | 0,763 | −6,07 … 5,03 |
+| Vyöry 32 | −16,5 | 0,760 | −5,23 … 5,43 |
+| Sellovyöry 64 | −21,2 | 0,619 | −7,49 … 6,25 |
+
+```sh
+build/jousi_render J07-0.wav --preset "Silk Tasto" --set ensemble=1 --set attack=2.6 --set release=4 --notes 48,55,60,64 --hold 21 --tail 6 --desks 4
+build/jousi_render J07-1.wav --preset "Silk Tasto" --set ensemble=1 --set attack=2.6 --set release=4 --notes 48,55,60,64 --hold 21 --tail 6 --desks 4 --stage
+build/jousi_render J07-2.wav --preset "Silk Tasto" --set ensemble=1 --set attack=2.6 --set release=4 --notes 48,55,60,64 --hold 21 --tail 6 --desks 4 --stage --surge 1
+build/jousi_render J07-3.wav --preset "Silk Tasto" --set ensemble=1 --set attack=2.6 --set release=4 --notes 48,55,60,64 --hold 21 --tail 6 --desks 2 --stage --surge 1
+build/jousi_render J07-4.wav --preset "Cello Section" --notes 36,43,48,51 --desks 4 --hold 21 --tail 6 --set attack=3.1 --set release=4 --stage --surge 1
+```
+
+### Prosessoriaika
+
+Aja Release-koonnin jälkeen `build/jousi_bench`. Tässä kaksi ajoa
+Linux-pilviympäristössä (AMD EPYC 9V74, GCC 14.2, -O3, 48 kHz).
+Kukin koe lämmittää moottoria sekunnin ajan ja käsittelee neljä sekuntia
+ääntä yhdellä säikeellä. Soolossa yksi nuotti, muissa neljä (48, 55, 60, 64).
+Myös sellokuorman testi käyttää tätä samaa sointua. CPU on prosessin
+käyttämä aika suhteessa tuotetun äänen kestoon. 100 % vastaa yhtä ydintä.
+Myöhästymiset lasketaan seinäkellosta. Rajat ovat 2,67 ja 10,67 ms.
+Ajastus ja ympäristön muu kuorma vaikuttavat tuloksiin. Tämä on synteesin
+erillistesti ilman ääniajuria tai isäntäohjelmaa.
+
+| Kokoonpano | Puskuri | CPU % 1 / 2 | p99 ms 1 / 2 | Ylitykset 1 / 2 | Puskureita per ajo |
+|---|---:|---:|---:|---:|---:|
+| Soolosello | 128 | 3.0 / 3.9 | 0.842 / 1.147 | 1 / 3 | 1500 |
+| Lava 16 | 128 | 19.7 / 19.1 | 2.093 / 2.187 | 9 / 8 | 1500 |
+| Vyöry 32 | 128 | 41.6 / 54.7 | 5.386 / 8.219 | 65 / 133 | 1500 |
+| Alkuperäinen 64 | 128 | 72.2 / 73.8 | 5.256 / 5.313 | 122 / 126 | 1500 |
+| Lava 64 | 128 | 68.5 / 68.9 | 4.144 / 4.642 | 70 / 115 | 1500 |
+| Vyöry 64 | 128 | 64.8 / 74.2 | 3.750 / 5.751 | 46 / 148 | 1500 |
+| Sellovyöry 64 | 128 | 95.3 / 93.5 | 5.755 / 6.258 | 342 / 278 | 1500 |
+| Soolosello | 512 | 2.2 / 2.6 | 0.575 / 1.487 | 0 / 0 | 375 |
+| Lava 16 | 512 | 15.5 / 16.7 | 3.545 / 5.253 | 0 / 1 | 375 |
+| Vyöry 32 | 512 | 37.0 / 34.8 | 8.964 / 8.046 | 1 / 1 | 375 |
+| Alkuperäinen 64 | 512 | 75.7 / 73.3 | 15.172 / 19.052 | 32 / 34 | 375 |
+| Lava 64 | 512 | 75.9 / 66.7 | 15.445 / 13.046 | 33 / 14 | 375 |
+| Vyöry 64 | 512 | 110.5 / 66.1 | 28.865 / 11.429 | 191 / 7 | 375 |
+| Sellovyöry 64 | 512 | 115.8 / 90.8 | 29.386 / 16.130 | 200 / 76 | 375 |
 
 ## Jousisto ja soittaja
 

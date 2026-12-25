@@ -36,6 +36,8 @@ public:
     static constexpr int minNote = 36, maxNote = 96;
     void prepare(double sampleRate, std::uint32_t seed = 0x74617275u) noexcept;
     void reset() noexcept;
+    // Configure the layout before note-on. Zero desks restores the original panorama.
+    void setStage(int desk, int desks) noexcept;
     void setParameters(Parameters p) noexcept;
     void noteOn(int midi, float velocity) noexcept;
     // Transfer the most recent depressed key without restarting its stroke.
@@ -57,6 +59,7 @@ public:
     float limiterGain() const noexcept { return limGain_; }
 
 private:
+    int desk_{}, desks_{};
     static constexpr int partials = 80;        // with the modal body; the formant model keeps 40
     static constexpr int legacyPartials = 40;
     static constexpr int modalCount = 135;

@@ -4,8 +4,14 @@ Kokeellinen, kokonaan synteettinen jousisoitinpadien moottori. Moottori ei käyt
 kappalegeneraattoria. Tavoitteena on läheltä kuullun jousen rouheus, orgaaninen elävyys sekä viulu- ja
 sellomaisten sointien jatkuva välimuoto.
 
-**Versio 0.6.0** (25.12.2026). Itsenäinen C++17-kirjasto ilman riippuvuuksia. VST3 ja erillissovellus
+**Versio 0.7.0** (25.12.2026). Itsenäinen C++17-kirjasto ilman riippuvuuksia. VST3 ja erillissovellus
 puuttuvat vielä, joten moottoria voi toistaiseksi kuunnella vain renderöimällä.
+
+## Lava ja vyöry
+
+`--stage` sijoittaa soittajat ryhmittäin stereokuvaan. `--surge 1` lähettää
+jousiston läpi hitaasti liikkuvan aallon. Syvyys on säädettävissä välillä 0–1.
+[Kuuntelukokeet ja kuormitus](docs/mittaukset.md#lava-ja-vyöry).
 
 ## Jousisto ja soittaja
 

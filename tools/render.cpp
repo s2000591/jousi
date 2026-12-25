@@ -4,6 +4,7 @@
 //        [--set name=value]...   (name = any Parameters field)
 //        [--score file] [--bend semitones]
 // --desks 1..4 layers four-player groups. --performer interprets a monophonic score.
+// --stage fixes player seats. --surge 0..1 adds traveling swells and pitch drift.
 // A score plays one melodic line instead of --notes. Lines, times in seconds:
 //   n start end midi velocity    a note; it is slurred to the next one when
 //                                that starts within 30 ms of its end
@@ -46,7 +47,8 @@ int main(int argc,char** argv) {
     std::vector<int> notes{55};
     float vel=.8f,hold=4,tail=1.5f,stagger=0,bend=0;int sr=48000;std::uint32_t seed=123;
     int desks=1;
-    bool performer=false;
+    bool performer=false, stage=false;
+    float surge=0;
     std::string score;
     for(int i=2;i<argc;++i) {
         const std::string a=argv[i];
@@ -66,6 +68,8 @@ int main(int argc,char** argv) {
         else if(a=="--sr") sr=std::atoi(next());
         else if(a=="--desks") desks=std::atoi(next());
         else if(a=="--performer") performer=true;
+        else if(a=="--stage") stage=true;
+        else if(a=="--surge") surge=float(std::atof(next()));
         else if(a=="--score") score=next();
         else if(a=="--bend") bend=float(std::atof(next()));
         else if(a=="--seed") seed=std::uint32_t(std::strtoul(next(),nullptr,10));
@@ -79,7 +83,7 @@ int main(int argc,char** argv) {
         return 2;
     }
     auto engine=std::make_unique<Performance>();
-    engine->prepare(sr,seed,p,bend,desks,performer);
+    engine->prepare(sr,seed,p,bend,desks,performer,stage,surge);
     struct Note {double start,end;int midi;float velocity;};
     struct Dynamic {double time;float velocity;};
     std::vector<Note> line;std::vector<Dynamic> dynamics;

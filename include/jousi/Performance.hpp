@@ -9,17 +9,23 @@ namespace jousi {
 class Performance {
 public:
     void prepare(double rate, std::uint32_t seed, Parameters p, float bend,
-                 int desks = 1, bool performer = false) {
+                 int desks = 1, bool performer = false,
+                 bool stage = false, float surge = 0.f) {
         count_ = std::clamp(desks, 1, 4);
         engines_ = std::make_unique<Engine[]>(count_);
         rate_ = std::isfinite(rate) ? std::clamp(float(rate), 32000.f, 96000.f) : 48000.f;
         base_ = p;
         performer_ = performer;
+        stage_ = stage;
+        surge_ = std::isfinite(surge) ? std::clamp(surge, 0.f, 1.f) : 0.f;
+        bend_ = std::isfinite(bend) ? bend : 0.f;
+        clock_ = 0;
         note_ = -1;
         age_ = 0;
         for (int i = 0; i < count_; ++i) {
             engines_[i].setParameters(parameters(i));
-            engines_[i].setPitchBend(bend + seat(i)*.047f);
+            engines_[i].setStage(i, stage_ ? count_ : 0);
+            engines_[i].setPitchBend(tuning(i));
             engines_[i].prepare(rate_, seed + 0x9e3779b9u*i);
         }
     }
@@ -78,13 +84,17 @@ public:
         Stereo mix{};
         const bool update = performer_ && note_ >= 0 && age_ % 128 == 0;
         for (int i = 0; i < count_; ++i) {
-            if (update) engines_[i].setParameters(parameters(i));
+            if (update || (surge_ > 0 && clock_%128 == 0)) {
+                engines_[i].setParameters(parameters(i));
+                if (surge_ > 0) engines_[i].setPitchBend(tuning(i));
+            }
             const Stereo s = engines_[i].tick();
-            const float pan = .25f*seat(i);
+            const float pan = stage_ ? 0.f : .25f*seat(i);
             mix.left += s.left*(1-pan);
             mix.right += s.right*(1+pan);
         }
         ++age_;
+        ++clock_;
         return {mix.left/count_, mix.right/count_};
     }
     void process(float* left, float* right, std::size_t frames) noexcept {
@@ -101,6 +111,12 @@ private:
     }
     float seat(int i) const noexcept {
         return count_ == 1 ? 0.f : 2.f*i/(count_-1)-1.f;
+    }
+    float tuning(int i) const noexcept {
+        const float steady = bend_ + seat(i)*.047f;
+        if (surge_ == 0) return steady;
+        const double seconds = double(clock_)/rate_;
+        return steady + surge_*float(.135*std::sin(seconds*(.52+i*.073)+i*1.72));
     }
     void gesture(int key, float velocity, bool stroke) noexcept {
         const float interval = note_ < 0 ? 0.f : float(key-note_);
@@ -124,6 +140,19 @@ private:
             p.release *= 1.f-.16f*x;
             p.vibrato *= 1.f+.19f*x;
         }
+        if (surge_ > 0) {
+            // Moving bow energy across stationary seats, with a slower common swell.
+            const double seconds = double(clock_)/rate_;
+            const float crest = float(.5 + .5*std::sin(.76*seconds - 1.32*i));
+            const float tide = float(.5 - .5*std::cos(.42*seconds));
+            const float wave = .68f*crest + .32f*tide;
+            p.gain *= 1.f + surge_*(1.63f*wave-.91f);
+            p.position += surge_*(.68f*wave-.08f);
+            p.pressure += surge_*(.54f*wave-.16f);
+            p.speed += surge_*(.50f*wave-.25f);
+            p.vibrato += surge_*.39f*crest;
+            p.grain += surge_*.24f*tide;
+        }
         if (performer_ && note_ >= 0) {
             const float time = float(age_)/rate_;
             const float accent = (stroke_ ? .24f : .08f)*velocity_*std::exp(-time/.12f);
@@ -142,6 +171,9 @@ private:
     int count_{}, note_{-1};
     std::uint64_t age_{};
     float rate_{48000}, velocity_{}, lift_{};
+    std::uint64_t clock_{};
+    float surge_{}, bend_{};
+    bool stage_{};
     float direction_{};
     bool quick_{};
     bool performer_{}, stroke_{};

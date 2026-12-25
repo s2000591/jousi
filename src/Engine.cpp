@@ -551,6 +551,10 @@ void Engine::updateShared() noexcept {
     s.body[4]={(1+cw)/(2*a0),-(1+cw)/a0,(1+cw)/(2*a0),-2*cw/a0,(1-alpha)/a0,s.tilt};
 }
 
+void Engine::setStage(int desk, int desks) noexcept {
+    desks_ = std::clamp(desks, 0, 4);
+    desk_ = std::clamp(desk, 0, std::max(0, desks_-1));
+}
 void Engine::noteOn(int midi,float velocity) noexcept {
     if(midi<minNote||midi>maxNote||!std::isfinite(velocity))return;
     if(velocity<=0){noteOff(midi);return;}
@@ -575,6 +579,18 @@ void Engine::noteOn(int midi,float velocity) noexcept {
     v->players[1].init(scrambled(s^0x9e3779b9u),2.8f+4.f*a,panBase[1]+.10f*(b-.5f));
     v->players[2].init(scrambled(s^0x85ebca6bu),-6.5f-3.f*b,panBase[2]+.16f*(c-.5f));
     v->players[3].init(scrambled(s^0xc2b2ae35u),8.0f+3.5f*c,panBase[3]+.16f*(a-.5f));
+    if (desks_) {
+        // Each desk occupies a contiguous arc. Interleave voice slots within each
+        // player's region so the first four simultaneous notes span that region.
+        constexpr int order[] = {4,10,1,7,5,11,0,6,3,9,2,8};
+        static_assert(std::size(order) == polyphony);
+        const int row = order[v-voices_.data()];
+        for (int i=0; i<playersPerVoice; ++i) {
+            const int slot = (desk_*playersPerVoice+i)*int(polyphony)+row;
+            const float x = 2.f*(slot+.5f)/(desks_*playersPerVoice*polyphony)-1.f;
+            v->players[i].pan = std::sin(1.53f*x);
+        }
+    }
 }
 bool Engine::legato(int from,int to,float velocity) noexcept {
     if(from<minNote||from>maxNote||to<minNote||to>maxNote
