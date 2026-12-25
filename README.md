@@ -1,5 +1,7 @@
 # Jousi
 
+[Kehityspäiväkirja – toteutukset, perustelut, kokeet ja avoimet kysymykset](docs/DEVLOG.md)
+
 Kokeellinen, kokonaan synteettinen jousisoitinpadien moottori. Ei PCM-näytteitä eikä valmista kappalegeneraattoria. Tavoitteena on lähellä kuullun jousen rouheus, orgaaninen elävyys sekä viulu- ja sellomaisten sointien jatkuva välimuoto.
 
 ## 0.2.0 – jousen kosketus
