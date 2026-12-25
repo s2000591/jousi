@@ -408,6 +408,49 @@ int main() {
         std::cout<<preset.name<<" rms "<<s.rms<<" peak "<<s.peak<<'\n';
         check(std::isfinite(s.rms)&&s.rms>.002&&s.peak<.95,"preset finite, audible, bounded");
     }
+    {
+        // Modal body. Envelope modulation at the fundamental in 800-3200 Hz tells
+        // a pulse train (near 1 or above) from a body-scrambled tone (well below).
+        auto buzz=[](float resonance) {
+            Parameters p=presets[11].parameters;p.resonance=resonance;p.vibrato=p.life=p.wildness=p.grain=0;
+            auto e=std::make_unique<Engine>();e->setParameters(p);e->prepare(48000,123);e->noteOn(43,.8f);
+            const int n=48000;std::vector<double> band(n);
+            // Two cascaded band-pass sections around 1.6 kHz, then the squared envelope.
+            double z[4]{};const double w=2*3.14159265358979*1600/48000,al=std::sin(w)/(2*.7),b0=al/(1+al),a1=-2*std::cos(w)/(1+al),a2=(1-al)/(1+al);
+            for(int i=0;i<2*n;++i) {
+                const auto s=e->tick();double x=.5*(s.left+s.right);
+                for(int k=0;k<2;++k){const double u=x*b0,y=u+z[2*k];z[2*k]=z[2*k+1]-a1*y;z[2*k+1]=-u-a2*y;x=y;}
+                if(i>=n) band[i-n]=x*x;
+            }
+            const double f0=440*std::exp2((43-69)/12.);double mean=0,re=0,im=0;
+            for(int i=0;i<n;++i){mean+=band[i];re+=band[i]*std::cos(2*3.14159265358979*f0*i/48000);im+=band[i]*std::sin(2*3.14159265358979*f0*i/48000);}
+            return 2*std::sqrt(re*re+im*im)/mean;
+        };
+        const double pulse=buzz(0),scrambled=buzz(1);
+        std::cout<<"envelope modulation at f0, 1.6 kHz band: formant "<<pulse<<", modal "<<scrambled<<'\n';
+        check(scrambled<.75*pulse&&scrambled<1.0,"modal body breaks up the pulse train");
+        Parameters p=presets[11].parameters;
+        auto e=std::make_unique<Engine>();e->setParameters(p);e->prepare(48000,5);e->noteOn(48,.7f);
+        double corr=0,pl=0,pr=0;
+        for(int i=0;i<96000;++i){const auto s=e->tick();if(i>24000){corr+=s.left*s.right;pl+=s.left*s.left;pr+=s.right*s.right;}}
+        corr/=std::sqrt(pl*pr);
+        std::cout<<"Cello Solo L/R correlation "<<corr<<'\n';
+        check(corr>.8&&corr<.9999,"modal body gives a soloist two slightly different microphones");
+        e->noteOff(48);double tail=0;
+        for(int i=0;i<3*48000;++i){const auto s=e->tick();if(i>=3*48000-4800)tail=std::max(tail,double(std::max(std::abs(s.left),std::abs(s.right))));}
+        check(e->activeVoices()==0&&tail<1e-6,"modal body rings out to silence");
+        // Sweeping the morph and the mix while playing stays finite and bounded.
+        e->noteOn(40,.9f);e->noteOn(64,.9f);bool finite=true;double peak=0;
+        for(int i=0;i<96000;++i) {
+            if(i%480==0){p.body=float(i%19200)/19200.f;p.resonance=float((i/480)%7)/6.f;p.width=float((i/480)%5)/4.f;e->setParameters(p);}
+            const auto s=e->tick();finite&=std::isfinite(s.left)&&std::isfinite(s.right);peak=std::max(peak,double(std::max(std::abs(s.left),std::abs(s.right))));
+        }
+        check(finite&&peak<1,"modal body stays bounded under automation");
+        for(int sr:{32000,44100,96000}) {
+            auto s=probe(presets[11].parameters,36,sr),h=probe(presets[11].parameters,84,sr);
+            check(std::isfinite(s.rms)&&s.rms>.002&&s.peak<.95&&h.rms>.002&&h.peak<.95&&std::abs(1200*std::log2(h.pitch/1046.502))<25,"modal body at other sample rates");
+        }
+    }
     std::cout<<checks-failures<<"/"<<checks<<" checks passed\n";
     return failures?EXIT_FAILURE:EXIT_SUCCESS;
 }

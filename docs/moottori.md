@@ -1,4 +1,4 @@
-# Jousi – moottorin nykytila (0.4.0)
+# Jousi – moottorin nykytila (0.5.0)
 
 Tämä tiedosto kuvaa, miten moottori toimii **nyt**. Kun koodi muuttuu, tämä päivitetään samassa
 muutoksessa. Miksi asiat päätyivät näin, lukee [kehityspäiväkirjassa](DEVLOG.md). Mittaukset ovat
@@ -18,7 +18,7 @@ noteOn / legato / noteOff / setSustain / setPitchBend
           ├─ hartsikohina, kitkan purkaukset ─────────┴─ rungon suodin
           └─ summa × jousenvaihdon taso
       └─ verhokäyrä × voimakkuus × panorointi
-  └─ valinnaiset sellon jälkiresonanssit → DC-poisto → rajoitin → ulos (stereo)
+  └─ valinnaiset sellon jälkiresonanssit → mitattu runko ja jousen suhina (kun `resonance` > 0) → DC-poisto → rajoitin → ulos (stereo)
 ```
 
 Sävelkorkeus tulee aina harmonisesta rungosta. Aaltoputki ja kohina tuovat pintaa, eivätkä ne voi
@@ -88,6 +88,53 @@ jonka taajuudet ovat kiinteitä. Soittimen ja huoneen osuuksia ei ole erotettu t
 
 **Rajoitus.** Osasäveliä on enintään 40. Matalimmilla nuoteilla ylin osasävel jää siksi mataliin
 taajuuksiin (C2: 2,6 kHz, G2: 3,9 kHz), vaikka oikea sello soi niillä korkeammalle.
+
+### Mitattu runko (`resonance`)
+
+Uusi 0.5.0:ssa. Kun `resonance` on 0, mikään tässä kuvattu ei ole käytössä ja moottori toimii kuten 0.4.0.
+
+**Miksi.** Yllä kuvatussa mallissa runko on vain osasävelten painoja, ja kaikki osasävelet lähtevät samassa
+vaiheessa. Aaltomuoto on silloin suodatettu saha-aalto: yksi terävä pulssi jaksoa kohden. Oikeassa
+soittimessa kopan resonanssit kääntävät osasävelten vaiheet eri asentoihin ja tekevät vierekkäisistä
+osasävelistä eri vahvuisia, ja vibrato liikuttaa osasäveliä resonanssien yli. Tämän puuttuminen kuuluu
+pörinänä ([mittaukset](mittaukset.md#mitattu-runko-050)).
+
+**Toteutus.** Kaikkien äänten summa kulkee 135 rinnakkaisen kaistanpäästösuotimen läpi
+(`Engine::Modal`, taulukko [`src/CelloBody.inc`](../src/CelloBody.inc)). Vasemmalla ja oikealla kanavalla
+on oma tilansa, samat kertoimet ja eri lähtövahvistukset.
+
+- *Taulukon alkuperä.* Iowan sellonäytteistä (2012-sarja, 94 ff-nuottia) mitattiin jokaisen osasävelen taso.
+  Tasot jaettiin kahteen tekijään: nuottikohtainen lähde `taso − kaltevuus · log2(k)` ja kaikille yhteinen
+  taajuusvaste. Jako vaatii yhden oletuksen: ff-nuottien keskikaltevuudeksi asetettiin 6 dB/oktaavi
+  (saha-aalto). Tämä on valinta, ei mittaus. Mallin jäännöshajonta on 4,1 dB.
+- *Alle 700 Hz:* 21 resonanssia, joiden taajuus, leveys, vahvistus ja etumerkki on sovitettu vasteeseen
+  (virhe 1,0 dB tehollisarvona). Alle 150 Hz:n alue on vanhemmasta sarjasta, koska 2012-sarjassa siellä on
+  liian vähän pisteitä. Sen tasoa nostettiin 6 dB; tämäkin on valinta.
+- *700 Hz – 10,3 kHz:* 114 resonanssia 1,6–3,4 %:n välein, Q 32–60, satunnainen etumerkki ja taso.
+  Yksittäiset resonanssit eivät vastaa oikeita, mutta viidesosaoktaavin verhokäyrä seuraa mittausta.
+- *Oikea kanava:* samat resonanssit, yli 600 Hz:n vahvistuksilla eri etumerkit ja tasot. `width` säätää
+  eron määrää (0 → neljäsosa, 1 → koko ero), joten soolokin on hieman stereo.
+- *`body`:* koko taulukko siirtyy ylöspäin, viulussa kertoimella 2,75. Viulun runkoa ei ole mitattu erikseen.
+
+**Lähde.** Kun runko on päällä, osasävelten painoissa ei ole runkoa eikä yläpään vaimennusta. Eksponentti
+tulee samasta erottelusta:
+
+```
+e = clamp(1,46 − 0,51 · oktaavia noin 80 Hz:stä; 0,50; 1,50)   C-kieli jyrkin, A-kieli loivin
+  + 0,39 · (1 − velocity)                                      pp noin 0,3 jyrkempi kuin ff
+  + 0,72 · (0,45 − position) + 0,30 · (0,46 − paine)           kuten ennen
+```
+
+Kielikohtaiset kaltevuudet (C 8,8, G 7,0, D 5,2 ja A 3,2 dB/okt, ff) ovat 2012-sarjasta ja dynamiikan
+vaikutus (mf +0,9, pp +1,9 dB/okt) vanhemmasta. Osasäveliä on enintään 80. Soittajan teho normalisoidaan
+sen mukaan, mitä rungon kolmasosaoktaavivaste päästää läpi, joten nuottien tasot pysyvät lähellä toisiaan.
+
+**Suhina.** Hartsikohina ja aaltoputki syötetään runkoon sellaisenaan (ei enää viiden kaistan suotimen läpi).
+Lisäksi yli 1,5 kHz:n kohina summataan rungon ohi lähtöön kertoimella 3,0. Kerroin on sovitettu yhteen
+konserttiäänitteeseen, jossa yli 3 kHz:n taso oli muuten 15–20 dB liian matala.
+
+**Välitilat.** `resonance` ristihäivyttää painot, eksponentin ja lähdön vanhan ja uuden välillä. Väliarvot
+ovat käyttökelpoisia mutta eivät vastaa mitään mitattua.
 
 ## 2. Aaltoputkikontakti
 
@@ -181,6 +228,7 @@ Kaikki paitsi `attack` ja `release` ovat välillä 0–1 ja tasoitetaan noin 35 
 | `bowChange` | 0 | Jousenvaihdon hidastus, hellitys ja uusi tarttuminen |
 | `depth` | 0 | Sellon lisäresonanssit, osasävelten vaihe ja kaltevuus |
 | `focus` | 0,5 | Painotus 131 Hz:n suunnasta kohti 197 Hz:iä |
+| `resonance` | 0 | Mitattu runko: 0 = vanha formanttimalli, 1 = 135 resonanssia, mitattu lähdespektri ja suora suhina |
 
 `velocity` vaikuttaa kolmeen asiaan: tasoon, yläsävelten kaltevuuteen ja kohinan määrään.
 
@@ -227,6 +275,11 @@ Luvut koskevat versioita 0.2.0 ja 0.3.0. Uuden kerroksen kuormaa ei ole erikseen
 16 näytteen välein, ja osasävelten silmukka vektoroituu. Suurin jäljellä oleva kuluerä on
 aaltoputkikontakti.
 
+**0.5.0.** Mitattu runko on yksi yhteinen vaihe, joten sen hinta ei riipu äänten määrästä: noin 1,4 % yhdestä
+ytimestä (soolonuotti 1,3 → 2,7 %). Matalilla nuoteilla kuormaa lisää osasävelten määrä (enintään 80):
+12 ääntä neljällä soittajalla vie 58 % ytimestä (Cello Section), vanhalla mallilla 42 % (Cello Choir).
+Mitattu GCC 13:lla, `-O2`, sama kone, 10 s.
+
 ## Tunnetut rajat
 
 - Presetit ovat lähtökohtia. Uusien selloasetusten luonnollisuutta ei ole vahvistettu kuuntelukokeella.
@@ -236,3 +289,8 @@ aaltoputkikontakti.
 - Ei MPE:tä, ei mod wheel- tai aftertouch-kytkentöjä (ne kuuluvat plugin-kuoreen).
 - Ei kaikua, chorusta tai muuta tilaefektiä.
 - Jousen nopeudesta mallinnetaan itseisarvo. Suunnan etumerkki ei vaihdu.
+- **Mitattu runko on yhden sellon ja yhden mikrofonin vaste.** Vanhempi Iowan sarja antaa selvästi
+  kirkkaamman vasteen. Yli 700 Hz:n resonanssit ovat tilastollisia. Huonetta ei mallinneta: kaiku kuuluu
+  plugin-kuoreen.
+- **`resonance` ja `depth` yhdessä** korostavat matalia resonansseja kahteen kertaan. Uudet presetit
+  pitävät `depth`-arvon nollassa.

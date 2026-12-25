@@ -20,9 +20,17 @@ tästä listasta, vaan vasta kun projektin omistaja antaa luvan. Valmistunut ty�
 6. **Sidonnan kuuntelu (0.4.0).** Vertaa Cello Darkia ja Cello Carrya etenkin C2–G2-vaihdossa.
    Kuuluuko matalassa pitkässä vedossa vielä liian nopea tummuminen tai voimakkuushyppy?
 
+7. **Mitatun rungon kuuntelu (0.5.0).** Kysymykset ovat [DEVLOG.md](DEVLOG.md):n 0.5.0-merkinnässä.
+   Jos uusi runko on parempi: poistetaanko vanha formanttimalli ja `depth`/`focus`, ja siirretäänkö
+   vanhat presetit uudelle rungolle?
+8. **`samples/Walton-A.mp3` GitHubin välimuistissa.** Kaupallisen äänitteen ote on poistettu haaroista ja
+   niiden historiasta (25.12.2026, haarat `kehitys/jousi-sidonta` ja `kehitys/jousi-runko` kirjoitettu
+   uudelleen). Vanha commit `a6a3cd1` voi silti näkyä GitHubissa suoralla osoitteella ja PR 3:n ja 4:n
+   historiassa. Varma poisto: pyyntö GitHubin tuelle tai repon poisto ja uudelleenluonti.
+
 ## Moottorin tunnetut puutteet
 
-- **40 osasävelen katto.** Matalimmat nuotit rajautuvat (C2: 2,6 kHz). Vaihtoehdot: lisää osasäveliä
+- **Osasävelten katto.** Mitatulla rungolla 80 (C2: 5,2 kHz). Vanhalla mallilla 40: matalimmat nuotit rajautuvat (C2: 2,6 kHz). Vaihtoehdot: lisää osasäveliä
   mataliin nuotteihin (kuorma kasvaa), tai yläpää kohinalla tai aaltoputkella.
 - **Dynamiikan määrä on kiinteä.** Velocityn vaikutus sointiin on sovitettu äänitteisiin. Padikäyttöön
   voi sopia säädin, jolla vaikutusta pienennetään.
@@ -47,5 +55,9 @@ tästä listasta, vaan vasta kun projektin omistaja antaa luvan. Valmistunut ty�
   sekä mahdollinen ennakointi kuuluvat tulevan MIDI-tulkinnan suunnitteluun.
 - MPE: nuottikohtainen paine ja paikka.
 - Pizzicato, tremolo, col legno.
+- Huone tai varhaiset heijastukset plugin-kuoreen (kirjaston kaiut). Kuiva runko sykkii kuten kaiuttomassa
+  huoneessa äänitetty sello; salissa äänitetyn soinnin loppuosa tulee tilasta.
+- Viulun ja alttoviulun oma mitattu runko (Iowan viulunäytteet saa samalla latausskriptillä).
+- Rungon mittauksen ja taulukon generoinnin skriptit repoon (nyt mukana on vain valmis taulukko).
 
 Vanhemmat koeideat: [engine-design.md](engine-design.md), kohta "Mielenkiintoiset seuraavat kokeet".

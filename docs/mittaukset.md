@@ -4,6 +4,57 @@ Moottori mitataan samalla työkalulla ja samoilla tunnusluvuilla kuin vertailuä
 ([reference-analysis.md](reference-analysis.md)). Versioiden 0.2.0 ja 0.3.0 vertailuluvut ovat ajosta 25.12.2026 (Linux, GCC 13,
 Release). Nuottikohtaiset rivit: [engine_metrics.csv](engine_metrics.csv).
 
+## Mitattu runko (0.5.0)
+
+Linux, GCC 13, 25.12.2026. Perusmittauksen 54 riviä ([engine_metrics.csv](engine_metrics.csv)) eivät
+muuttuneet, kaikkien yhdentoista vanhan presetin WAV-tiedostot täsmäsivät tavulleen 0.4.0:aan
+(`--notes 36,55,62 --stagger .2 --hold 2 --tail .48`, Release) ja viisi vanhaa MP3-näytettä syntyivät samoina.
+
+**Pörinän mittari.** Signaali rajataan kaistalle, siitä otetaan verhokäyrä ja mitataan, kuinka syvään
+verhokäyrä sykkii perustaajuudella (kolme ensimmäistä kerrannaista, suhteessa keskiarvoon). Pulssijono
+antaa arvon noin 1 tai yli, vaiheiltaan hajonnut ääni selvästi alle. Mittari on tätä työtä varten tehty,
+eikä sillä ole yleistä kuulokynnystä.
+
+Kahdeksan yksittäistä nuottia C2–D4, ff, mediaani. Vertailu: Iowan 2012-sarja (kaiuton huone).
+
+| | 300–800 Hz | 0,8–1,6 kHz | 1,6–3,2 kHz | 3,2–6,4 kHz | Vierekkäisten osasävelten ero | Energia yli 1 kHz |
+|---|---:|---:|---:|---:|---:|---:|
+| Äänite | 0,74 | 0,71 | 0,65 | 0,62 | 5,1 dB | −16,0 dB |
+| 0.4.0 Rosin Close | 0,93 | 1,11 | 1,13 | 1,04 | 2,6 dB | −6,2 dB |
+| 0.4.0 Cello Dark | 0,44 | 0,52 | 1,21 | 1,12 | 3,4 dB | −13,1 dB |
+| 0.5.0 Cello Dark + `resonance` 1, `depth` 0 | 0,62 | 0,45 | 0,64 | 0,61 | 5,9 dB | −17,6 dB |
+
+Runko on sovitettu samaan sarjaan, josta vertailunuotit ovat, joten taulukko kertoo sovituksen
+onnistuneen. Riippumattomampi vertailu on alla.
+
+**Konserttiäänite.** Soolosellokappaleen alku (30 s, 20 yli 0,7 s:n nuottia), jota ei käytetty rungon
+sovitukseen. Moottoria ohjattiin äänitteestä mitatulla sävelkorkeudella ja voimakkuudella
+(`jousi_render --score`, Cello Solo, `--bend 0.1`). Äänitettä ja ohjaustiedostoa ei ole repossa.
+
+| | 0,8–1,6 kHz | 1,6–3,2 kHz |
+|---|---:|---:|
+| Äänite (salissa) | 0,34 | 0,26 |
+| 0.4.0 (`Walton-B.mp3`) | 0,98 | 1,37 |
+| 0.5.0 kuivana | 0,49 | 0,47 |
+| 0.5.0 ja jälkikäteen lisätty huonekaiku | 0,37 | 0,32 |
+
+Kolmasosaoktaavien mediaaniero äänitteeseen oli 0.5.0:lla enintään 5 dB välillä 80 Hz – 2,5 kHz (yksi
+kaista 1,6 kHz:ssä −7 dB) ja −7…−13 dB yli 3 kHz:n. Huonekaiku tehtiin mittausskriptissä, ei moottorissa.
+Jousen asetuksia (`position` 0,48) ja suhinan tasoa säädettiin tämän äänitteen perusteella, joten
+sekään ei ole täysin riippumaton.
+
+**Presetit** (sama mittaus kuin kohdassa 2):
+
+| Preset | Kaltevuus dB/okt | H1–3 | H8+ | Painopiste | Jäännös | Soinnun RMS | L/R-korrelaatio |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Cello Solo | −10,0 | 84,8 % | 1,29 % | 635 Hz | 0,32 % | −18,4 dBFS | 0,79 |
+| Cello Section | −9,9 | 91,2 % | 0,82 % | 572 Hz | 0,43 % | −16,1 dBFS | 0,45 |
+
+Yhden Cello Solo -nuotin L/R-korrelaatio on 0,99. Nuottien tasot (mf, MIDI 36–69) pysyvät rungon kanssa
+3 dB:n sisällä vanhasta mallista. **Testit:** 121/121, Release sekä ASan ja UBSan (vuototarkistus pois).
+
+**Kuuntelemalla ei ole tarkistettu mitään.** Kaikki yllä on mittausta.
+
 ## Soolosellon vertailu
 
 Versio 0.4.0, Linux, GCC 14.2, Release, 25.12.2026. Ajo `tools/measure_engine.py`
@@ -167,6 +218,12 @@ vaikutus, kohinan kuuluvuus, lähdön lineaarisuus, rajoittimen katto, stereokuv
 raskaalla jousella, pitch bend ja pedaali. Testit ajetaan GitHub Actionsissa Linuxilla ja Windowsilla.
 
 ## Kuuntelunäytteet
+
+### 0.5.0 · Mitattu runko
+
+| Tiedosto | Kesto | Sisältö |
+|---|---|---|
+| [jousi-soolo.mp3](../samples/jousi-soolo.mp3) | 46 s | Oma fraasi [`tools/fraasi.txt`](../tools/fraasi.txt) kahdesti: Cello Dark (0.4.0), sitten Cello Solo |
 
 ### 0.4.0 · Soolosellon vertailuparit
 

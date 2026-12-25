@@ -4,10 +4,14 @@ Kokeellinen, kokonaan synteettinen jousisoitinpadien moottori. Moottori ei käyt
 kappalegeneraattoria. Tavoitteena on läheltä kuullun jousen rouheus, orgaaninen elävyys sekä viulu- ja
 sellomaisten sointien jatkuva välimuoto.
 
-**Versio 0.4.0** (25.12.2026). Itsenäinen C++17-kirjasto ilman riippuvuuksia. VST3 ja erillissovellus
+**Versio 0.5.0** (25.12.2026). Itsenäinen C++17-kirjasto ilman riippuvuuksia. VST3 ja erillissovellus
 puuttuvat vielä, joten moottoria voi toistaiseksi kuunnella vain renderöimällä.
 
 ## Kuuntele
+
+### 0.5.0 · Mitattu sellon runko
+
+- [Sama fraasi kahdesti](samples/jousi-soolo.mp3) (46 s): ensin 0.4.0:n Cello Dark, sitten uusi Cello Solo. Kuuntele, pöriseekö ääni vielä sahalaitamaisesti.
 
 ### 0.4.0 · Soolosellon vertailuparit
 
@@ -21,6 +25,15 @@ puuttuvat vielä, joten moottoria voi toistaiseksi kuunnella vain renderöimäll
 [lasi](samples/jousi-lasi.mp3)
 
 Näytteiden sisältö ja tekotapa: [docs/mittaukset.md](docs/mittaukset.md#kuuntelunäytteet).
+
+## Mitä 0.5.0 toi
+
+- **Mitattu sellon runko** (`resonance`): 135 resonanssia, jotka on sovitettu Iowan sellonäytteistä erotettuun kopan vasteeseen. Ääni kulkee rungon läpi eikä enää saa sitä pelkkinä osasävelten painoina, joten osasävelten vaiheet hajoavat ja vibrato liikuttaa niitä resonanssien yli. Tämä poistaa sahalaitamaisen pörinän.
+- **Jousen lähdespektri kielen ja voimakkuuden mukaan**, erotettu samoista äänitteistä. Matalilla nuoteilla on enintään 80 osasäveltä (ennen 40).
+- **Jousen suhina** kuuluu myös suoraan, ei vain rungon läpi.
+- Presetit **Cello Solo** ja **Cello Section**. Vanhat yksitoista soivat täsmälleen kuten ennen (`resonance` = 0).
+- `jousi_render --score`: yksiääninen fraasi sidonnoilla ja dynamiikalla tekstitiedostosta.
+- Tarkemmin: [moottori](docs/moottori.md#mitattu-runko-resonance), [mittaukset](docs/mittaukset.md#mitattu-runko-050).
 
 ## Mitä 0.4.0 toi
 
@@ -48,7 +61,7 @@ Viritys on tehty mittauksilla, ei vielä korvalla. Tarkemmin: [kehityspäiväkir
   jousikontaktin aaltoputki ja kitkakohina.
 - Säätimet: runko (sello–viulu), jousen paine, nopeus ja paikka, rouheus, epävakaus, elämä, vibrato,
   ensemble, leveys, alku, loppu, taso, kitkan ote, jousenvaihto sekä sellon rungon syvyys ja painotus.
-- Yksitoista presetiä tiedostossa [`include/jousi/Presets.hpp`](include/jousi/Presets.hpp).
+- Kolmetoista presetiä tiedostossa [`include/jousi/Presets.hpp`](include/jousi/Presets.hpp).
 - Ei muistinvarausta, lukkoja eikä I/O:ta `prepare`-kutsun jälkeen. Ei viivettä.
 
 Kaavat, parametrit ja rajat: [docs/moottori.md](docs/moottori.md).
@@ -67,13 +80,15 @@ Ilman CMakea:
 g++ -std=c++17 -O3 -Iinclude src/Engine.cpp tests/engine_tests.cpp -o jousi_tests && ./jousi_tests
 ```
 
-Testit (112 tarkistusta) ajetaan myös GitHub Actionsissa Linuxilla ja Windowsilla.
+Testit (121 tarkistusta) ajetaan myös GitHub Actionsissa Linuxilla ja Windowsilla.
 
 ## Renderöinti ja mittaus
 
 ```sh
 # 32-bittinen stereo-WAV: preset, nuotit, voimakkuus, pito ja häntä sekunteina
 build/jousi_render sointu.wav --preset "Warm Quartet" --notes 48,55,60,64,67 --stagger 0.7 --hold 10 --tail 4 --vel 0.7
+# yksiääninen fraasi tiedostosta (rivit: n alku loppu midi voimakkuus, v aika voimakkuus)
+build/jousi_render soolo.wav --preset "Cello Solo" --score tools/fraasi.txt --tail 2.5
 # yksittäisen säätimen muutos
 build/jousi_render lahella.wav --preset "Rosin Close" --notes 55 --set grain=1 --set bite=0.85
 
