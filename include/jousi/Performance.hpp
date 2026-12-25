@@ -1,5 +1,6 @@
 #pragma once
 #include "BackRows.hpp"
+#include "ZPlane.hpp"
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -10,10 +11,21 @@ class Performance {
 public:
     void prepare(double rate, std::uint32_t seed, Parameters p, float bend,
                  int desks = 1, bool performer = false,
-                 bool stage = false, float surge = 0.f) {
+                 bool stage = false, float surge = 0.f, int model = -1, float sweepSeconds = 0.f) {
         count_ = std::clamp(desks, 1, 4);
         engines_ = std::make_unique<Engine[]>(count_);
         rate_ = std::isfinite(rate) ? std::clamp(float(rate), 32000.f, 96000.f) : 48000.f;
+        model_ = model >= 0 && model < modelCount() ? model : -1;
+        sweep_ = std::isfinite(sweepSeconds) && sweepSeconds > 0 ? rate_*sweepSeconds : 0;
+        dry_.fill({});
+        setFilterTargets(p);
+        controls_ = target_;
+        if (model_ >= 0) {
+            for (auto& filter : filters_) {
+                filter.prepare(rate_);
+                filter.setMode(model_);
+            }
+        }
         base_ = p;
         rows_.prepare(rate_,p.rear);
         performer_ = performer;
@@ -31,7 +43,12 @@ public:
         }
     }
 
+    static constexpr int modelCount() { return detail::ZPlane::numCubes(); }
+    static const char* modelName(int i) { return detail::ZPlane::cube(i).name; }
+    int latency() const noexcept { return model_ < 0 ? 0 : detail::ZPlane::latency(); }
+
     void setParameters(Parameters p) noexcept {
+        setFilterTargets(p);
         base_=p;
         rows_.setAmount(p.rear);
         for (int i=0; i<count_; ++i) engines_[i].setParameters(parameters(i));
@@ -105,7 +122,20 @@ public:
         }
         ++age_;
         ++clock_;
-        return rows_.tick({mix.left/count_, mix.right/count_});
+        const Stereo input = rows_.tick({mix.left/count_, mix.right/count_});
+        if (model_ < 0) return input;
+        const auto frame = clock_-1;
+        if (frame % 16 == 0) updateFilter(frame);
+        auto& delayed = dry_[frame % dry_.size()];
+        const Stereo dry = delayed;
+        delayed = input;
+        const float wet = controls_.mix;
+        auto channel = [wet](detail::ZPlane& filter, float sample, float clean) {
+            const float colored = filter.process(sample);
+            return clean*(1-wet) + wet*std::clamp(colored,-1.f,1.f);
+        };
+        return {channel(filters_[0],input.left,dry.left),
+                channel(filters_[1],input.right,dry.right)};
     }
     void process(float* left, float* right, std::size_t frames) noexcept {
         for (std::size_t i = 0; i < frames; ++i) {
@@ -116,6 +146,42 @@ public:
     }
 
 private:
+    struct Controls { float x, y, mix, resonance, drive, hz; };
+    Controls controls_{}, target_{};
+    detail::ZPlane filters_[2];
+    std::array<Stereo,detail::ZPlane::latency()> dry_{};
+    int model_{-1};
+    double sweep_{};
+
+    void setFilterTargets(const Parameters& p) noexcept {
+        auto unit = [](float x) { return std::isfinite(x) ? std::clamp(x,0.f,1.f) : 0.f; };
+        target_ = {unit(p.zX),unit(p.zY),unit(p.zMix),unit(p.zRes),unit(p.zDrive),
+                   std::isfinite(p.zHz) ? std::clamp(p.zHz,20.f,20000.f) : 1000.f};
+    }
+    void updateFilter(std::uint64_t frame) noexcept {
+        const float step = 16.f/(.016f*rate_);
+        auto approach = [step](float& x, float goal) { x += step*(goal-x); };
+        approach(controls_.x,target_.x);
+        approach(controls_.y,target_.y);
+        approach(controls_.mix,target_.mix);
+        approach(controls_.resonance,target_.resonance);
+        approach(controls_.drive,target_.drive);
+        approach(controls_.hz,target_.hz);
+        double x = controls_.x, y = controls_.y;
+        if (sweep_ > 0) {
+            const double phase = detail::kPi*std::min(1.,frame/sweep_);
+            x = .5-.5*std::cos(2*phase);
+            y = .5-.5*std::cos(phase);
+        }
+        for (auto& filter : filters_) {
+            filter.setMorph(x);
+            filter.setY(y);
+            filter.setCutoff(controls_.hz);
+            filter.setDrive(controls_.drive);
+            filter.setResonance(controls_.resonance);
+        }
+    }
+
     static bool valid(int key, float velocity) noexcept {
         return key >= Engine::minNote && key <= Engine::maxNote && std::isfinite(velocity);
     }

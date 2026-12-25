@@ -4,8 +4,20 @@ Kokeellinen, kokonaan synteettinen jousisoitinpadien moottori. Moottori ei käyt
 kappalegeneraattoria. Tavoitteena on läheltä kuullun jousen rouheus, orgaaninen elävyys sekä viulu- ja
 sellomaisten sointien jatkuva välimuoto.
 
-**Versio 0.9.0** (25.12.2026). Itsenäinen C++17-kirjasto ilman riippuvuuksia. VST3 ja erillissovellus
+**Versio 0.10.0** (25.12.2026). Itsenäinen C++17-kirjasto ilman riippuvuuksia. VST3 ja erillissovellus
 puuttuvat vielä, joten moottoria voi toistaiseksi kuunnella vain renderöimällä.
+
+## Z-plane
+
+Kaikki 30 mallia ovat Performance-kerroksessa. Listaa ne ja kokeile pitkää sointua.
+
+```sh
+build/jousi_render --filters
+build/jousi_render nauha.wav --preset 1 --notes 48,55,60,64 --hold 20 --tail 6 --stage --set ensemble=1 --set patina=.52 --filter Magneettinauha --sweep 20
+build/jousi_bench --filters
+```
+
+[Ohjaimet ja viive](docs/moottori.md#z-plane) · [Kuormitus](docs/mittaukset.md#z-plane)
 
 ## Patina
 

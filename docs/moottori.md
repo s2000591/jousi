@@ -1,4 +1,4 @@
-# Jousi – moottorin nykytila (0.9.0)
+# Jousi – moottorin nykytila (0.10.0)
 
 Tämä tiedosto kuvaa, miten moottori toimii **nyt**. Kun koodi muuttuu, tämä päivitetään samassa
 muutoksessa. Miksi asiat päätyivät näin, lukee [kehityspäiväkirjassa](DEVLOG.md). Mittaukset ovat
@@ -6,6 +6,25 @@ tiedostossa [mittaukset.md](mittaukset.md).
 
 Koodi: [`include/jousi/Engine.hpp`](../include/jousi/Engine.hpp), [`src/Engine.cpp`](../src/Engine.cpp),
 presetit [`include/jousi/Presets.hpp`](../include/jousi/Presets.hpp).
+
+## Z-plane
+
+Performance suodattaa takarivien jälkeisen stereosumman yhdellä suodinparilla.
+ZPlane.hpp sisältää Kirjaston version 6a3a2d5 tarvittavat osat omassa nimiavaruudessa.
+Valitse malli valmistelussa, esimerkiksi
+`section.prepare(48000,123,p,0,1,false,true,0,29)`. Mallit 0–29 saa
+funktioista modelCount ja modelName. Oletus −1 ohittaa käsittelyn viiveettä.
+Aktiivisena latency() on 31 näytettä myös kuivalla sekoituksella.
+Renderöijä kompensoi viiveen. Isäntäsovelluksen tulee ilmoittaa se itse.
+
+Aseta Parameters-kentät setParameters-kutsulla tai renderöijän --set-valinnalla.
+zX on liike, zY toinen akseli malleissa 11–29, zMix märän osuus,
+zRes resonanssi ja zDrive särö. Alue on 0–1. zHz siirtää spektriä
+(20–20000 Hz, 1000 Hz säilyttää nimellistaajuudet). Päivitysväli on 16
+näytettä ja pehmennyksen aikavakio noin 16 ms. Valinnainen viimeinen
+prepare-argumentti vastaa --sweep-valintaa sekunteina. Positiivisella
+kestolla se ohjaa X:n edestakaisin ja Y:n nollasta yhteen, minkä jälkeen
+arvot pysyvät loppuasennossa. Märkä ulostulo rajataan välille −1…1.
 
 ## Patina
 
@@ -17,8 +36,6 @@ huojunta seuraa myös jousen liikettä ja kasvaa säätimen neliössä.
 Soittajan summa pehmenee amplitudin mukaan ennen panorointia. Myös
 koppamallin heräte tummuu. Erillistä nauhakohinaa tai nauhan pituusrajaa ei ole.
 
-Kirjaston Z-plane-mallit käsitellään kuunteluvertailussa stereosumman jälkeen
-erillisellä ohjelmalla. Jousi ei tarvitse Kirjastoa.
 
 ## Sointivärit
 

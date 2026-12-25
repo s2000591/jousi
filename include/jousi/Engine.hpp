@@ -27,6 +27,7 @@ struct Parameters {
     float glass{}, throat{}, shimmer{}, scatter{}, floatiness{}, swarm{};
     float rear{}; // shared virtual back rows in Performance
     float patina{}; // tape wear, 0 = bypass
+    float zX{}, zY{}, zMix{1}, zRes{.48f}, zDrive{}, zHz{1000};
 };
 struct Stereo { float left{}, right{}; };
 

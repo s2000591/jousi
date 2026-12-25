@@ -11,12 +11,13 @@
 using Clock = std::chrono::steady_clock;
 constexpr int rate = 48000;
 
-void bench(int preset, int desks, int notes, bool stage, float surge, int block, int rear=-1) {
+void bench(int preset, int desks, int notes, bool stage, float surge, int block, int rear=-1, int mode=-1, float patina=0) {
     auto params = jousi::presets[preset].parameters;
+    params.patina=patina;
     if (rear>0) params.rear=1;
     if (notes > 1) params.ensemble = 1;
     jousi::Performance section;
-    section.prepare(rate, 123, params, 0, desks, false, stage, surge);
+    section.prepare(rate, 123, params, 0, desks, false, stage, surge, mode, 5.f);
     const int keys[] = {48,55,60,64};
     for (int i=0; i<notes; ++i) section.noteOn(keys[i], .8f);
     float left[512], right[512];
@@ -44,6 +45,19 @@ void bench(int preset, int desks, int notes, bool stage, float surge, int block,
     std::fflush(stdout);
 }
 int main(int argc, char** argv) {
+    if (argc==2 && std::strcmp(argv[1],"--filters")==0) {
+        std::puts("model patina preset desks notes stage surge block cpu% median_ms p99_ms late");
+        for (int desks : {1,2,4}) {
+            constexpr int modes[] = {-1,-1,23,29};
+            for (int trial=0; trial<4; ++trial) {
+                const int mode = modes[trial];
+                const float wear = trial == 0 ? 0.f : .52f;
+                std::printf("%d %.2f ",mode,wear);
+                bench(1,desks,4,true,0,512,-1,mode,wear);
+            }
+        }
+        return 0;
+    }
     if (argc==2 && std::strcmp(argv[1],"--rows")==0) {
         std::puts("preset desks notes stage surge rear block cpu% median_ms p99_ms late");
         for (int block : {128,512}) {

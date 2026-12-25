@@ -39,6 +39,8 @@ static bool setField(Parameters& p,const std::string& key,float v) {
         {"floatiness",&Parameters::floatiness},{"swarm",&Parameters::swarm},
         {"rear",&Parameters::rear},
         {"patina",&Parameters::patina},
+        {"zX",&Parameters::zX},{"zY",&Parameters::zY},{"zMix",&Parameters::zMix},
+        {"zRes",&Parameters::zRes},{"zDrive",&Parameters::zDrive},{"zHz",&Parameters::zHz},
         {"depth",&Parameters::depth},{"focus",&Parameters::focus},{"resonance",&Parameters::resonance},
     };
     for(const auto& f:fields) if(key==f.name){p.*(f.member)=v;return true;}
@@ -47,6 +49,13 @@ static bool setField(Parameters& p,const std::string& key,float v) {
 static void put(std::FILE* f,std::uint32_t v,int bytes){for(int i=0;i<bytes;++i){std::fputc(int(v&255u),f);v>>=8;}}
 
 int main(int argc,char** argv) {
+    if(argc==2 && std::string(argv[1])=="--filters") {
+        for(int i=0;i<Performance::modelCount();++i)
+            std::printf("%d %s\n",i,Performance::modelName(i));
+        return 0;
+    }
+    int model=-1;
+    float sweep=0;
     if(argc<2){std::fprintf(stderr,"usage: jousi_render out.wav [options], see tools/render.cpp\n");return 2;}
     Parameters p{};
     std::vector<int> notes{55};
@@ -80,6 +89,14 @@ int main(int argc,char** argv) {
         else if(a=="--score") score=next();
         else if(a=="--bend") bend=float(std::atof(next()));
         else if(a=="--seed") seed=std::uint32_t(std::strtoul(next(),nullptr,10));
+        else if(a=="--filter"){
+            const std::string value=next();
+            model=-1;
+            for(int k=0;k<Performance::modelCount();++k)
+                if(value==std::to_string(k)||value==Performance::modelName(k)) model=k;
+            if(model<0){std::fprintf(stderr,"unknown filter %s\n",value.c_str());return 2;}
+        }
+        else if(a=="--sweep") sweep=float(std::atof(next()));
         else if(a=="--set"){
             const std::string v=next();const auto eq=v.find('=');
             if(eq==std::string::npos||!setField(p,v.substr(0,eq),float(std::atof(v.c_str()+eq+1)))){std::fprintf(stderr,"bad --set %s\n",v.c_str());return 2;}
@@ -90,7 +107,7 @@ int main(int argc,char** argv) {
         return 2;
     }
     auto engine=std::make_unique<Performance>();
-    engine->prepare(sr,seed,p,bend,desks,performer,stage,surge);
+    engine->prepare(sr,seed,p,bend,desks,performer,stage,surge,model,sweep);
     struct Note {double start,end;int midi;float velocity;};
     struct Dynamic {double time;float velocity;};
     std::vector<Note> line;std::vector<Dynamic> dynamics;
@@ -153,6 +170,16 @@ int main(int argc,char** argv) {
         if(done<holdFrames) n=std::min(n,holdFrames-done);
         if(nextNote<notes.size()&&nextNote*gap>done) n=std::min(n,nextNote*gap-done);
         engine->process(l.data()+done,r.data()+done,n);done+=n;
+    }
+    if(engine->latency()) {
+        const size_t delay=engine->latency();
+        for(size_t i=0;i<delay;++i) {
+            const auto s=engine->tick();
+            l.push_back(s.left);
+            r.push_back(s.right);
+        }
+        l.erase(l.begin(),l.begin()+delay);
+        r.erase(r.begin(),r.begin()+delay);
     }
     std::FILE* f=std::fopen(argv[1],"wb");
     if(!f){std::perror(argv[1]);return 1;}

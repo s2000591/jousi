@@ -543,6 +543,37 @@ int main() {
             check(tail<1.e-6f,"back rows decay to silence");
         }
     }
+    {
+        Performance dry, filtered;
+        Parameters p;
+        p.zMix=0;
+        p.attack=.01f;
+        dry.prepare(48000,123,p,0);
+        filtered.prepare(48000,123,p,0,1,false,false,0,29);
+        check(dry.latency()==0 && filtered.latency()==31,"filter latency");
+        dry.noteOn(55,.8f);
+        filtered.noteOn(55,.8f);
+        for (int i=0;i<filtered.latency();++i) filtered.tick();
+        bool aligned=true;
+        for (int i=0;i<4096;++i) {
+            const auto a=dry.tick(), b=filtered.tick();
+            aligned &= a.left==b.left && a.right==b.right;
+        }
+        check(aligned,"dry path matches after delay");
+        p.zMix=1;
+        for (int m=0;m<Performance::modelCount();++m) {
+            filtered.prepare(32000,123,p,0,1,false,false,0,m,.12f);
+            filtered.noteOn(55,.8f);
+            bool valid=true;
+            float peak=0;
+            for (int i=0;i<4096;++i) {
+                const auto a=filtered.tick();
+                valid &= std::abs(a.left)<=1 && std::abs(a.right)<=1;
+                peak=std::max(peak,std::abs(a.left));
+            }
+            check(valid && peak>0,"filtered sweep finite and audible");
+        }
+    }
     std::cout<<checks-failures<<"/"<<checks<<" checks passed\n";
     return failures?EXIT_FAILURE:EXIT_SUCCESS;
 }

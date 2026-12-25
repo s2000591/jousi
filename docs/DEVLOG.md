@@ -2,6 +2,14 @@
 
 Uusin merkintä on ensin. Tässä eritellään koodin muutokset, mittaukset ja kuuntelutulkinnat. Versiosta 0.3.0 alkaen kuuntelunäytteet ovat kansiossa `samples/`; sitä vanhemmat olivat erillisessä kuuntelupaketissa.
 
+## 25.12.2026 · 0.10.0 – Z-plane
+
+Kaikki 30 mallia yhteiseen stereolähtöön, jotta kuorma ei kertautuisi
+soittajaryhmien mukana. Renderöijä tukee mallinimeä, numeroa ja XY-liikettä.
+CTest 178/178 ja measure_engine.py ajettu. [Kuormitus](mittaukset.md#z-plane)
+osoittaa 64 soittajan aikarajaongelman. Koekuuntelussa neljä pitkää
+sointua. Mallin vaihto vaatii uuden valmistelun.
+
 ## 25.12.2026 · 0.9.0 – Patina
 
 Omistajan hyväksymä nauhasointi sai yhden säätimen. Kosketinkohtainen

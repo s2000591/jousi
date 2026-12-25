@@ -1,8 +1,36 @@
-# Jousi – moottorin mittaukset (0.9.0)
+# Jousi – moottorin mittaukset (0.10.0)
 
 Moottori mitataan samalla työkalulla ja samoilla tunnusluvuilla kuin vertailuäänitteet
 ([reference-analysis.md](reference-analysis.md)). Versioiden 0.2.0 ja 0.3.0 vertailuluvut ovat ajosta 25.12.2026 (Linux, GCC 13,
 Release). Nuottikohtaiset rivit: [engine_metrics.csv](engine_metrics.csv).
+
+## Z-plane
+
+25.12.2026, Linux AMD EPYC 9V74, Release. `build/jousi_bench --filters`,
+48 kHz, yksi säie, 512 näytettä (10,67 ms), neljä säveltä, preset 1, lava.
+Sekunti lämmitystä ja neljä mittausta varten. Uusinta-ajo renderöintien
+päätyttyä. −1 ohittaa suotimen, 23 on Magneettinauha ja 29 Revontulet.
+
+| Soittajia | Malli | Patina | CPU % | p99 ms | Myöhässä |
+|---:|---:|---:|---:|---:|---:|
+| 16 | -1 | 0.00 | 23.8 | 12.089 | 5/375 |
+| 16 | -1 | 0.52 | 20.4 | 4.486 | 0/375 |
+| 16 | 23 | 0.52 | 25.3 | 13.385 | 5/375 |
+| 16 | 29 | 0.52 | 20.7 | 3.413 | 0/375 |
+| 32 | -1 | 0.00 | 41.0 | 7.923 | 3/375 |
+| 32 | -1 | 0.52 | 40.3 | 11.841 | 4/375 |
+| 32 | 23 | 0.52 | 41.8 | 17.732 | 5/375 |
+| 32 | 29 | 0.52 | 43.6 | 9.361 | 2/375 |
+| 64 | -1 | 0.00 | 79.7 | 14.787 | 28/375 |
+| 64 | -1 | 0.52 | 80.8 | 18.083 | 26/375 |
+| 64 | 23 | 0.52 | 77.7 | 15.339 | 20/375 |
+| 64 | 29 | 0.52 | 77.3 | 13.032 | 14/375 |
+
+Ajojen vaihtelu ylittää osan suotimien välisistä eroista. Ensimmäisellä
+ajolla muiden töiden rinnalla 64 soittajaa ja Magneettinauha ylittivät
+aikarajan 145 kertaa. Reaaliaikaan kannattaa kokeilla ensin 16 soittajaa.
+Revontulet samalla 27 s fraasilla kuin J09-09 poikkesi erilliskäsittelystä
+enimmillään 1,50 × 10⁻⁸ ennen MP3-pakkausta.
 
 ## Patina
 
