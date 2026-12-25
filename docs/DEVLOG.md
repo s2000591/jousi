@@ -2,6 +2,13 @@
 
 Uusin merkintä on ensin. Tässä eritellään koodin muutokset, mittaukset ja kuuntelutulkinnat. Versiosta 0.3.0 alkaen kuuntelunäytteet ovat kansiossa `samples/`; sitä vanhemmat olivat erillisessä kuuntelupaketissa.
 
+## 25.12.2026 · 0.11.0 – soittajien ohjaamat X ja Y
+
+Lisättiin jousikuorman ja virehajonnan kaksisuuntaiset syvyyssäädöt.
+Kymmenen vertailua kahdella suotimella. GCC 14 Release, testiohjelma
+suoraan ajettuna 182/182 ja measure_engine.py läpäisty.
+[Ohjausten toiminta](moottori.md#modulaatiot).
+
 ## 25.12.2026 · 0.10.0 – Z-plane
 
 Kaikki 30 mallia yhteiseen stereolähtöön, jotta kuorma ei kertautuisi

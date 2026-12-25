@@ -20,6 +20,7 @@ public:
         dry_.fill({});
         setFilterTargets(p);
         controls_ = target_;
+        pressureMod_ = spreadMod_ = 0;
         if (model_ >= 0) {
             for (auto& filter : filters_) {
                 filter.prepare(rate_);
@@ -146,7 +147,38 @@ public:
     }
 
 private:
-    struct Controls { float x, y, mix, resonance, drive, hz; };
+    float pressureMod_{}, spreadMod_{};
+
+    // Measure departures from each nominal note, so chord intervals cancel.
+    void followPlayers() noexcept {
+        float weight=0, pressure=0, mean=0, variance=0;
+        for (int desk=0; desk<count_; ++desk) {
+            const auto& engine=engines_[desk];
+            const float ensemble=engine.current_.ensemble;
+            for (const auto& voice : engine.voices_) {
+                if (voice.note<0) continue;
+                const float amplitude=voice.env*voice.velocity*engine.current_.gain;
+                for (int i=0; i<Engine::playersPerVoice; ++i) {
+                    const float share=i==0 ? 1.f : std::clamp(2*ensemble-.5f*(i-1),0.f,1.f);
+                    const float w=amplitude*amplitude*share*share;
+                    if (w<1.e-10f) continue;
+                    const auto& player=voice.players[i];
+                    const float cents=player.offsetCents+100*engine.bend_;
+                    weight+=w;
+                    pressure+=w*player.bowLoad;
+                    const float delta=cents-mean;
+                    mean+=delta*(w/weight);
+                    variance+=w*delta*(cents-mean);
+                }
+            }
+        }
+        const float force=weight>0 ? pressure/weight : 0;
+        const float spread=weight>0 ? std::sqrt(std::max(0.f,variance/weight)) : 0;
+        pressureMod_+=(force-pressureMod_)*16.f/(rate_*.025f);
+        spreadMod_+=(std::min(1.f,spread/15.f)-spreadMod_)*16.f/(rate_*.08f);
+    }
+
+    struct Controls { float x, y, mix, resonance, drive, hz, pressure, spread; };
     Controls controls_{}, target_{};
     detail::ZPlane filters_[2];
     std::array<Stereo,detail::ZPlane::latency()> dry_{};
@@ -155,8 +187,10 @@ private:
 
     void setFilterTargets(const Parameters& p) noexcept {
         auto unit = [](float x) { return std::isfinite(x) ? std::clamp(x,0.f,1.f) : 0.f; };
+        auto depth=[](float x) { return std::isfinite(x) ? std::clamp(x,-1.f,1.f) : 0.f; };
         target_ = {unit(p.zX),unit(p.zY),unit(p.zMix),unit(p.zRes),unit(p.zDrive),
-                   std::isfinite(p.zHz) ? std::clamp(p.zHz,20.f,20000.f) : 1000.f};
+                   std::isfinite(p.zHz) ? std::clamp(p.zHz,20.f,20000.f) : 1000.f,
+                   depth(p.zPressure),depth(p.zSpread)};
     }
     void updateFilter(std::uint64_t frame) noexcept {
         const float step = 16.f/(.016f*rate_);
@@ -167,11 +201,20 @@ private:
         approach(controls_.resonance,target_.resonance);
         approach(controls_.drive,target_.drive);
         approach(controls_.hz,target_.hz);
+        approach(controls_.pressure,target_.pressure);
+        approach(controls_.spread,target_.spread);
         double x = controls_.x, y = controls_.y;
         if (sweep_ > 0) {
             const double phase = detail::kPi*std::min(1.,frame/sweep_);
             x = .5-.5*std::cos(2*phase);
             y = .5-.5*std::cos(phase);
+        }
+        if (std::abs(controls_.pressure)>1.e-6f || std::abs(controls_.spread)>1.e-6f) {
+            followPlayers();
+            x+=controls_.pressure*pressureMod_;
+            y+=controls_.spread*spreadMod_;
+        } else {
+            pressureMod_=spreadMod_=0;
         }
         for (auto& filter : filters_) {
             filter.setMorph(x);

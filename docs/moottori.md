@@ -1,4 +1,4 @@
-# Jousi – moottorin nykytila (0.10.0)
+# Jousi – moottorin nykytila (0.11.0)
 
 Tämä tiedosto kuvaa, miten moottori toimii **nyt**. Kun koodi muuttuu, tämä päivitetään samassa
 muutoksessa. Miksi asiat päätyivät näin, lukee [kehityspäiväkirjassa](DEVLOG.md). Mittaukset ovat
@@ -6,6 +6,20 @@ tiedostossa [mittaukset.md](mittaukset.md).
 
 Koodi: [`include/jousi/Engine.hpp`](../include/jousi/Engine.hpp), [`src/Engine.cpp`](../src/Engine.cpp),
 presetit [`include/jousi/Presets.hpp`](../include/jousi/Presets.hpp).
+
+## Modulaatiot
+
+Performance lisää 16 näytteen välein zPressure × jousikuorma X:ään ja
+zSpread × virehajonta Y:hyn perusarvon tai pyyhkäisyn päälle. Lopputulos
+rajautuu välille 0–1. Syvyydet −1…1, oletus 0. Y toimii malleissa 11–29.
+
+Jousikuorma tulee kosketusmallista jousenvaihdon ja nopeuskorjauksen jälkeen.
+Virehajonta on soittajien sävelkohtaisista poikkeamista laskettu painotettu
+keskihajonta. Mukana ovat ryhmäkohtainen taivutus, vibrato ja Patina.
+Kunkin sävelen oma nimelliskorkeus jää laskusta pois. 15 senttiä antaa
+täyden ohjauksen. Paino on verhokäyrän, voimakkuuden, ryhmän vahvistuksen
+ja soittajaosuuden tulon neliö. Paineen tasoitusaika on 25 ms ja vireen
+80 ms. Revontulien Y-arvolla 0,5 X-liike kumoutuu symmetrian vuoksi.
 
 ## Z-plane
 

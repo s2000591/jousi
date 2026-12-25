@@ -39,6 +39,7 @@ static bool setField(Parameters& p,const std::string& key,float v) {
         {"floatiness",&Parameters::floatiness},{"swarm",&Parameters::swarm},
         {"rear",&Parameters::rear},
         {"patina",&Parameters::patina},
+        {"zPressure",&Parameters::zPressure},{"zSpread",&Parameters::zSpread},
         {"zX",&Parameters::zX},{"zY",&Parameters::zY},{"zMix",&Parameters::zMix},
         {"zRes",&Parameters::zRes},{"zDrive",&Parameters::zDrive},{"zHz",&Parameters::zHz},
         {"depth",&Parameters::depth},{"focus",&Parameters::focus},{"resonance",&Parameters::resonance},

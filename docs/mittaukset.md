@@ -1,8 +1,17 @@
-# Jousi – moottorin mittaukset (0.10.0)
+# Jousi – moottorin mittaukset (0.11.0)
 
 Moottori mitataan samalla työkalulla ja samoilla tunnusluvuilla kuin vertailuäänitteet
 ([reference-analysis.md](reference-analysis.md)). Versioiden 0.2.0 ja 0.3.0 vertailuluvut ovat ajosta 25.12.2026 (Linux, GCC 13,
 Release). Nuottikohtaiset rivit: [engine_metrics.csv](engine_metrics.csv).
+
+## Modulaatiot
+
+25.12.2026, 48 kHz, neljä säveltä ja 16 soittajaa. Kiinteä, paine,
+vire, molemmat ja molemmat käännettynä. Kaksoiskurkun raakahuiput
+olivat 0,852 / 0,783 / 0,973 / 0,759 / 0,755 ja Revontulien
+0,733 / 0,708 / 0,737 / 0,711 / 0,763. Kuuntelutaso noin −23 LUFS.
+Kiinteä X 0,5 ja kiinteä Y 0,5 tai Revontulissa 0,15.
+Perusmittauksen engine_metrics.csv säilyi samana.
 
 ## Z-plane
 

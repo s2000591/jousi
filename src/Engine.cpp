@@ -339,6 +339,7 @@ float Engine::Player::tick(const Shared& sh,float pitch,float env,float velocity
         const float cents=detune*p.ensemble+vibratoDepth*std::sin(tau*vibPhase)
             +8.f*life*drift+4.f*p.wildness*slip
             +freedom*(15.f*std::sin(tau*bowPhase)+11.f*contact)+wowCents;
+        offsetCents=cents;
         const float target=pitch*sh.bend*std::exp2(cents/1200.f);
         if(fresh) {f0=target;reversal=reversalTarget;pause=pauseTarget;fresh=false;}
         f0Step=(target-f0)/n;
@@ -382,6 +383,7 @@ float Engine::Player::tick(const Shared& sh,float pitch,float env,float velocity
     // at high speed. Keep this adjustment out of the pitch oscillator.
     const float bite=p.bite;
     const float load=unit(pressure*(1+bite*(.21f-.38f*p.position-.22f*p.speed)));
+    bowLoad=load;
     const float beta=mix(.22f,.055f,p.position)+.012f*life*drift;
     if(refresh==weightInterval) updateWeights(sh,f0,beta,tonePressure,velocity,p);
     --refresh;

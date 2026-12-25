@@ -574,6 +574,28 @@ int main() {
             check(valid && peak>0,"filtered sweep finite and audible");
         }
     }
+    {
+        auto renderMod = [](float ensemble, float pressure, float spread) {
+            Parameters p;
+            p.attack=.01f;
+            p.ensemble=ensemble;
+            p.zPressure=pressure;
+            p.zSpread=spread;
+            p.zX=p.zY=.5f;
+            Performance section;
+            section.prepare(48000,123,p,0,1,false,true,0,24);
+            section.noteOn(55,.8f);
+            section.noteOn(67,.8f);
+            std::vector<float> audio(8192);
+            section.process(audio.data(),nullptr,audio.size());
+            return audio;
+        };
+        auto dry=renderMod(1,0,0);
+        check(renderMod(1,.5f,0)!=dry,"bow pressure moves X");
+        check(renderMod(1,0,.5f)!=dry,"player offsets move Y");
+        check(renderMod(1,-.5f,0)!=renderMod(1,.5f,0),"signed pressure");
+        check(renderMod(1,0,-.5f)!=renderMod(1,0,.5f),"signed spread");
+    }
     std::cout<<checks-failures<<"/"<<checks<<" checks passed\n";
     return failures?EXIT_FAILURE:EXIT_SUCCESS;
 }

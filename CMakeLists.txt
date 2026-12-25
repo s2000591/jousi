@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(Jousi VERSION 0.10.0 LANGUAGES CXX)
+project(Jousi VERSION 0.11.0 LANGUAGES CXX)
 add_library(jousi STATIC src/Engine.cpp)
 target_include_directories(jousi PUBLIC include)
 target_compile_features(jousi PUBLIC cxx_std_17)

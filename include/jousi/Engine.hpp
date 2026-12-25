@@ -28,6 +28,7 @@ struct Parameters {
     float rear{}; // shared virtual back rows in Performance
     float patina{}; // tape wear, 0 = bypass
     float zX{}, zY{}, zMix{1}, zRes{.48f}, zDrive{}, zHz{1000};
+    float zPressure{}, zSpread{}; // signed routing depths
 };
 struct Stereo { float left{}, right{}; };
 
@@ -63,6 +64,7 @@ public:
     float limiterGain() const noexcept { return limGain_; }
 
 private:
+    friend class Performance;
     int desk_{}, desks_{};
     static constexpr int partials = 80;        // with the modal body; the formant model keeps 40
     static constexpr int legacyPartials = 40;
@@ -96,6 +98,7 @@ private:
         void clear() noexcept;
     };
     struct Player {
+        float bowLoad{}, offsetCents{};
         float wear{}, onset{}, wow{}, tapeLow{}, tapeAir{}, tapeCoeff{};
         Delay bridge, nut;
         std::array<float,partials> weights{}, delta{}, quadrature{}, quadDelta{};

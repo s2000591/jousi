@@ -4,8 +4,16 @@ Kokeellinen, kokonaan synteettinen jousisoitinpadien moottori. Moottori ei käyt
 kappalegeneraattoria. Tavoitteena on läheltä kuullun jousen rouheus, orgaaninen elävyys sekä viulu- ja
 sellomaisten sointien jatkuva välimuoto.
 
-**Versio 0.10.0** (25.12.2026). Itsenäinen C++17-kirjasto ilman riippuvuuksia. VST3 ja erillissovellus
+**Versio 0.11.0** (25.12.2026). Itsenäinen C++17-kirjasto ilman riippuvuuksia. VST3 ja erillissovellus
 puuttuvat vielä, joten moottoria voi toistaiseksi kuunnella vain renderöimällä.
+
+## Soittajien ohjaama suodatus
+
+`build/jousi_render liike.wav --preset 1 --notes 48,55,60,64 --stage --hold 20 --tail 6 --surge .86 --set ensemble=1 --filter 24 --set zPressure=1 --set zSpread=1`
+
+Jousikuorma ohjaa X-akselia ja virehajonta Y-akselia. Molempien
+syvyys on −1…1. Käännä liike asettamalla perusarvoksi 1 ja syvyydeksi −1.
+[Modulaatiot](docs/moottori.md#modulaatiot)
 
 ## Z-plane
 
